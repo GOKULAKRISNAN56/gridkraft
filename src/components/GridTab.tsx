@@ -7,9 +7,11 @@ import {
   LabelMode,
   LabelSize,
   LineStyle,
-  Project
+  Project,
+  ViewportState
 } from '../types/project';
 import { hexToRgb } from '../utils/colorMath';
+import { zoomViewportAtPoint } from '../utils/cropMath';
 import { AppTheme } from '../data/themes';
 import { EditorCanvasView } from './EditorCanvasView';
 import { ColorPickerPopup } from './ColorPickerPopup';
@@ -20,6 +22,7 @@ interface GridTabProps {
   project: Project;
   theme: AppTheme;
   onUpdateGrid: (patch: Partial<GridState>) => void;
+  onUpdateViewport: (patch: Partial<ViewportState>) => void;
   onOpenColorIdentifier?: () => void;
 }
 
@@ -103,9 +106,10 @@ const BluePopupMenu: React.FC<{
 export const GridTab: React.FC<GridTabProps> = ({
   project,
   onUpdateGrid,
+  onUpdateViewport,
   onOpenColorIdentifier
 }) => {
-  const { grid, canvas } = project;
+  const { grid, canvas, viewport } = project;
   const stageRef = useRef<HTMLDivElement>(null);
   const [stageBox, setStageBox] = useState({ w: 388, h: 460 });
   const [openPopup, setOpenPopup] = useState<PopupKey>('none');
@@ -114,10 +118,17 @@ export const GridTab: React.FC<GridTabProps> = ({
     () => grid.unit !== 'box' && grid.boxWidth === grid.boxHeight
   );
 
-  const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
+  const view = { scale: viewport.scale, x: viewport.offsetX, y: viewport.offsetY };
+  const vpRef = useRef({ scale: viewport.scale, offsetX: viewport.offsetX, offsetY: viewport.offsetY });
+  vpRef.current = { scale: viewport.scale, offsetX: viewport.offsetX, offsetY: viewport.offsetY };
   const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
+  const pinchStartRef = useRef<{
+    dist: number;
+    midX: number;
+    midY: number;
+    start: { scale: number; offsetX: number; offsetY: number };
+  } | null>(null);
 
   React.useEffect(() => {
     const el = stageRef.current;
@@ -151,7 +162,12 @@ export const GridTab: React.FC<GridTabProps> = ({
     if (pointersRef.current.size === 2) {
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-      pinchStartRef.current = { dist, scale: view.scale };
+      pinchStartRef.current = {
+        dist,
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+        start: { ...vpRef.current }
+      };
       dragRef.current = null;
     } else if (pointersRef.current.size === 1) {
       dragRef.current = { sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y };
@@ -161,17 +177,30 @@ export const GridTab: React.FC<GridTabProps> = ({
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!pointersRef.current.has(e.pointerId)) return;
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointersRef.current.size === 2 && pinchStartRef.current) {
+    if (pointersRef.current.size === 2 && pinchStartRef.current && stageRef.current) {
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-      const nextScale = Math.max(
-        0.4,
-        Math.min(8, pinchStartRef.current.scale * (dist / Math.max(1, pinchStartRef.current.dist)))
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const p = pinchStartRef.current;
+      const rect = stageRef.current.getBoundingClientRect();
+      const relX = p.midX - (rect.left + rect.width / 2);
+      const relY = p.midY - (rect.top + rect.height / 2);
+      const zoomed = zoomViewportAtPoint(
+        p.start,
+        p.start.scale * (dist / Math.max(1, p.dist)),
+        relX,
+        relY
       );
-      setView((v) => ({ ...v, scale: nextScale }));
+      onUpdateViewport({
+        isRealSize: false,
+        scale: zoomed.scale,
+        offsetX: zoomed.offsetX + (midX - p.midX),
+        offsetY: zoomed.offsetY + (midY - p.midY)
+      });
     } else if (dragRef.current) {
       const d = dragRef.current;
-      setView((v) => ({ ...v, x: d.ox + (e.clientX - d.sx), y: d.oy + (e.clientY - d.sy) }));
+      onUpdateViewport({ offsetX: d.ox + (e.clientX - d.sx), offsetY: d.oy + (e.clientY - d.sy) });
     }
   };
 
@@ -182,12 +211,13 @@ export const GridTab: React.FC<GridTabProps> = ({
   };
 
   const handleWheel = (e: React.WheelEvent) => {
+    if (!stageRef.current) return;
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    setView((v) => {
-      const nextScale = Math.max(0.4, Math.min(8, v.scale * factor));
-      if (Math.abs(nextScale - 1) < 0.04) return { scale: 1, x: 0, y: 0 };
-      return { ...v, scale: nextScale };
-    });
+    const rect = stageRef.current.getBoundingClientRect();
+    const relX = e.clientX - (rect.left + rect.width / 2);
+    const relY = e.clientY - (rect.top + rect.height / 2);
+    const zoomed = zoomViewportAtPoint(vpRef.current, vpRef.current.scale * factor, relX, relY);
+    onUpdateViewport({ isRealSize: false, ...zoomed });
   };
 
   const styleLabel = LINE_STYLE_OPTIONS.find((o) => o.id === grid.lineStyle)?.label ?? 'Solid';
@@ -208,9 +238,9 @@ export const GridTab: React.FC<GridTabProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        onDoubleClick={() => setView({ scale: 1, x: 0, y: 0 })}
+        onDoubleClick={() => onUpdateViewport({ scale: 1, offsetX: 0, offsetY: 0, isRealSize: false })}
         style={{
-          background: '#080F1C',
+          background: '#000000',
           alignItems: 'center',
           justifyContent: 'center',
           touchAction: 'none',

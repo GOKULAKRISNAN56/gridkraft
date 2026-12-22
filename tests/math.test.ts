@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { toMm, fromMm, clampBorderMm } from '../src/utils/units.ts';
-import { fitCropRectToAspect, containCropRectToAspect, zoomCropRect, zoomCropRectAtPoint, adaptCropRectToAspect, panCropRect, resizeCropRectLocked } from '../src/utils/cropMath.ts';
+import { fitCropRectToAspect, containCropRectToAspect, zoomCropRect, zoomCropRectAtPoint, adaptCropRectToAspect, clampViewportScale, zoomViewportAtPoint, panCropRect, resizeCropRectLocked } from '../src/utils/cropMath.ts';
 import { computeGridGeometry, formatCellLabel, formatColEdgeLabel, formatRowEdgeLabel, rowIndexToLetters } from '../src/utils/gridMath.ts';
 import { rgbToHex, hexToRgb, rgbToHsl, rgbToHsv, hsvToRgb, rgbToLab, deltaE2000, deltaEToMatchPercent } from '../src/utils/colorMath.ts';
 import { buildSingleImagePdfBlob } from '../src/utils/exportPdf.ts';
@@ -112,5 +112,13 @@ assert.ok(pdfText.includes('%%EOF'), 'Expected PDF EOF trailer');
 const startXrefMatch = pdfText.match(/startxref\n(\d+)\n%%EOF/);
 assert.ok(startXrefMatch, 'Expected startxref byte offset');
 assert.equal(pdfText.slice(Number(startXrefMatch[1]), Number(startXrefMatch[1]) + 4), 'xref', 'Expected xref table at exact byte offset');
+
+// 8. Shared synchronized viewport zoom across Adjust / Grid / Tools / Export (10% - 2,000%)
+assert.equal(clampViewportScale(0.01), 0.1);
+assert.equal(clampViewportScale(50), 20);
+const zOut = zoomViewportAtPoint({ scale: 1, offsetX: 0, offsetY: 0 }, 0.25, 40, -20);
+assert.equal(zOut.scale, 0.25);
+assert.equal(zOut.offsetX, 30);
+assert.equal(zOut.offsetY, -15);
 
 console.log('ALL MATH TESTS PASSED');

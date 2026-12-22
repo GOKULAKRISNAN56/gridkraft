@@ -66,6 +66,26 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const [openPopup, setOpenPopup] = useState<'none' | 'canvas' | 'border_unit' | 'border_color'>('none');
   const [customUnitOpen, setCustomUnitOpen] = useState(false);
   const [rotatingActive, setRotatingActive] = useState(false);
+  const [isInteracting, setIsInteracting] = useState(false);
+  const [isSnapping, setIsSnapping] = useState(false);
+  const [dragBox, setDragBox] = useState<{ startRect: CropRect; previewRect: CropRect } | null>(null);
+  const dragBoxRef = useRef<{ startRect: CropRect; previewRect: CropRect } | null>(null);
+  const snapTimerRef = useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (snapTimerRef.current !== null) window.clearTimeout(snapTimerRef.current);
+    };
+  }, []);
+
+  const triggerSnap = () => {
+    if (snapTimerRef.current !== null) window.clearTimeout(snapTimerRef.current);
+    setIsSnapping(true);
+    snapTimerRef.current = window.setTimeout(() => {
+      setIsSnapping(false);
+      snapTimerRef.current = null;
+    }, 260);
+  };
 
   // Pointer / pinch tracking (moves & zooms ONLY the background image behind the fixed paper canvas)
   const dragRef = useRef<{
@@ -127,17 +147,28 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const innerW = Math.max(1, sheetW - 2 * borderPxX);
   const innerH = Math.max(1, sheetH - 2 * borderPxY);
 
-  // Background image rectangle mapped from normalized cropRect onto the fixed paper inner area.
-  // - left/top < 0 or right/bottom > 1 -> solid #000000 margins inside the fixed paper frame.
-  // - left/top > 0 or right/bottom < 1 -> dimmed photo overflow extending behind the #525252 stage scrim.
-  const crop = canvas.cropRect;
-  const cropW = Math.max(0.05, crop.right - crop.left);
-  const cropH = Math.max(0.05, crop.bottom - crop.top);
-  const photoLeft = (-crop.left / cropW) * innerW;
-  const photoTop = (-crop.top / cropH) * innerH;
+  // While dragging a white handle, keep background photo stationary at startRect
+  // and visibly shrink/expand the white crop frame over it; on release, smoothly
+  // refit the selected crop to fill the fixed centered paper canvas (matching reference video!).
+  const activeBaseCrop = dragBox ? dragBox.startRect : canvas.cropRect;
+  const cropW = Math.max(0.05, activeBaseCrop.right - activeBaseCrop.left);
+  const cropH = Math.max(0.05, activeBaseCrop.bottom - activeBaseCrop.top);
+  const photoLeft = (-activeBaseCrop.left / cropW) * innerW;
+  const photoTop = (-activeBaseCrop.top / cropH) * innerH;
   const photoW = (1 / cropW) * innerW;
   const photoH = (1 / cropH) * innerH;
   const photoAspect = photoW / Math.max(1, photoH);
+
+  // Frame box offset inside the fixed paper inner area (0,0,innerW,innerH when idle)
+  const frameInnerLeft = dragBox ? ((dragBox.previewRect.left - activeBaseCrop.left) / cropW) * innerW : 0;
+  const frameInnerTop = dragBox ? ((dragBox.previewRect.top - activeBaseCrop.top) / cropH) * innerH : 0;
+  const frameInnerW = dragBox ? ((dragBox.previewRect.right - dragBox.previewRect.left) / cropW) * innerW : innerW;
+  const frameInnerH = dragBox ? ((dragBox.previewRect.bottom - dragBox.previewRect.top) / cropH) * innerH : innerH;
+  const crop = canvas.cropRect;
+
+  const snapTransition = isSnapping
+    ? 'left 240ms cubic-bezier(0.22, 1, 0.36, 1), top 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1)'
+    : 'none';
 
   const borderRgb = hexToRgb(canvas.borderColorHex ?? '#ffffff');
   const borderAlpha = canvas.borderOpacity ?? 0;
@@ -163,6 +194,8 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const startHandleDrag = (handle: HandleType) => (e: React.PointerEvent) => {
     e.stopPropagation();
     setOpenPopup('none');
+    setIsSnapping(false);
+    setIsInteracting(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 
     if (handle === 'move') {
@@ -176,18 +209,26 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
           startRect: { ...cropRectRef.current }
         };
         dragRef.current = null;
+        dragBoxRef.current = null;
+        setDragBox(null);
         return;
       }
     }
 
+    const startRect = { ...cropRectRef.current };
     dragRef.current = {
       handle: handle === 'move' ? 'pan_img' : handle,
       startX: e.clientX,
       startY: e.clientY,
-      startRect: { ...cropRectRef.current },
+      startRect,
       innerW,
       innerH
     };
+    if (handle !== 'move') {
+      const box = { startRect, previewRect: startRect };
+      dragBoxRef.current = box;
+      setDragBox(box);
+    }
   };
 
   const onHandleMove = (e: React.PointerEvent) => {
@@ -234,18 +275,14 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
       if (d.handle.includes('e')) next.right = Math.min(2.5, Math.max(next.left + minSpan, d.startRect.right + dx));
       if (d.handle.includes('n')) next.top = Math.max(-1.5, Math.min(next.bottom - minSpan, d.startRect.top + dy));
       if (d.handle.includes('s')) next.bottom = Math.min(2.5, Math.max(next.top + minSpan, d.startRect.bottom + dy));
-      const nextW = Math.round(effImgW * (next.right - next.left));
-      const nextH = Math.round(effImgH * (next.bottom - next.top));
-      onUpdateCanvas({
-        cropRect: next,
-        widthMm: toMm(Math.max(1, nextW), 'px'),
-        heightMm: toMm(Math.max(1, nextH), 'px')
-      });
+      const box = { startRect: d.startRect, previewRect: next };
+      dragBoxRef.current = box;
+      setDragBox(box);
       return;
     }
 
     // Fixed paper size (Default, A0-A5, inch presets, Custom): keep paper aspect locked &
-    // allow pulling outward past the photo edges to show black canvas margins (matching reference!)
+    // visually shrink/expand the white crop frame over the stationary photo while dragging.
     const locked = resizeCropRectLocked(
       d.startRect,
       d.handle,
@@ -257,14 +294,38 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
       minSpan,
       true
     );
-    onUpdateCanvas({ cropRect: locked });
+    const box = { startRect: d.startRect, previewRect: locked };
+    dragBoxRef.current = box;
+    setDragBox(box);
   };
 
   const endHandleDrag = (e?: React.PointerEvent) => {
     if (e) pointersRef.current.delete(e.pointerId);
     else pointersRef.current.clear();
+
+    if (dragBoxRef.current) {
+      const committed = dragBoxRef.current.previewRect;
+      dragBoxRef.current = null;
+      setDragBox(null);
+      triggerSnap();
+      if (canvas.preset === 'FreeSize') {
+        const nextW = Math.round(effImgW * (committed.right - committed.left));
+        const nextH = Math.round(effImgH * (committed.bottom - committed.top));
+        onUpdateCanvas({
+          cropRect: committed,
+          widthMm: toMm(Math.max(1, nextW), 'px'),
+          heightMm: toMm(Math.max(1, nextH), 'px')
+        });
+      } else {
+        onUpdateCanvas({ cropRect: committed });
+      }
+    }
+
     if (pointersRef.current.size < 2) pinchRef.current = null;
-    if (pointersRef.current.size === 0) dragRef.current = null;
+    if (pointersRef.current.size === 0) {
+      dragRef.current = null;
+      setIsInteracting(false);
+    }
   };
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -425,7 +486,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
             touchAction: 'none'
           }}
         >
-          {/* LAYER 1: Dimmed background photo overflow extending OUTSIDE the fixed paper frame */}
+          {/* LAYER 1: Dimmed background photo overflow extending OUTSIDE the crop frame */}
           <div
             style={{
               position: 'absolute',
@@ -435,7 +496,8 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
               height: photoH,
               overflow: 'hidden',
               pointerEvents: 'none',
-              zIndex: 1
+              zIndex: 1,
+              transition: snapTransition
             }}
           >
             <img
@@ -454,18 +516,22 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
             />
           </div>
 
-          {/* LAYER 2: Active fixed paper canvas (solid #000000 matte + crisp photo + border + live grid) */}
+          {/* LAYER 2: Active crop frame (fixed to paper canvas when idle; visibly shrinks/expands under handle drag) */}
           <div
             onPointerDown={startHandleDrag('move')}
             style={{
               position: 'absolute',
-              inset: 0,
+              left: frameInnerLeft,
+              top: frameInnerTop,
+              width: frameInnerW + 2 * borderPxX,
+              height: frameInnerH + 2 * borderPxY,
               boxSizing: 'border-box',
               borderStyle: borderMm > 0 ? 'solid' : 'none',
               borderWidth: `${borderPxY}px ${borderPxX}px`,
               borderColor: borderBg,
               zIndex: 2,
-              cursor: 'grab'
+              cursor: 'grab',
+              transition: snapTransition
             }}
           >
             {/* Inner drawable area: black #000000 background shows through when zoomed out past photo edges */}
@@ -482,11 +548,12 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
               <div
                 style={{
                   position: 'absolute',
-                  left: photoLeft,
-                  top: photoTop,
+                  left: photoLeft - frameInnerLeft,
+                  top: photoTop - frameInnerTop,
                   width: photoW,
                   height: photoH,
-                  overflow: 'hidden'
+                  overflow: 'hidden',
+                  transition: snapTransition
                 }}
               >
                 <img
@@ -516,40 +583,54 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
                   <line x1="0" y1="66.666" x2="100" y2="66.666" stroke="rgba(0,0,0,0.45)" strokeWidth="0.9" vectorEffect="non-scaling-stroke" />
                 </svg>
               )}
+
+              {/* Crisp white 3x3 rule-of-thirds guide lines shown ONLY while actively dragging/pinching */}
+              {isInteracting && (
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+                >
+                  <line x1="33.333" y1="0" x2="33.333" y2="100" stroke="rgba(255,255,255,0.88)" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+                  <line x1="66.666" y1="0" x2="66.666" y2="100" stroke="rgba(255,255,255,0.88)" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+                  <line x1="0" y1="33.333" x2="100" y2="33.333" stroke="rgba(255,255,255,0.88)" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+                  <line x1="0" y1="66.666" x2="100" y2="66.666" stroke="rgba(255,255,255,0.88)" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+                </svg>
+              )}
             </div>
+
+            {/* 4 Thick White L-Shaped Corner Brackets anchored to the active crop frame */}
+            {(
+              [
+                ['nw', { top: -borderPxY - 4, left: -borderPxX - 4, borderTop: '5px solid #fff', borderLeft: '5px solid #fff', borderTopLeftRadius: 2, cursor: 'nwse-resize' }],
+                ['ne', { top: -borderPxY - 4, right: -borderPxX - 4, borderTop: '5px solid #fff', borderRight: '5px solid #fff', borderTopRightRadius: 2, cursor: 'nesw-resize' }],
+                ['sw', { bottom: -borderPxY - 4, left: -borderPxX - 4, borderBottom: '5px solid #fff', borderLeft: '5px solid #fff', borderBottomLeftRadius: 2, cursor: 'nesw-resize' }],
+                ['se', { bottom: -borderPxY - 4, right: -borderPxX - 4, borderBottom: '5px solid #fff', borderRight: '5px solid #fff', borderBottomRightRadius: 2, cursor: 'nwse-resize' }]
+              ] as [HandleType, React.CSSProperties][]
+            ).map(([id, style]) => (
+              <div
+                key={id}
+                onPointerDown={startHandleDrag(id)}
+                style={{ position: 'absolute', width: 26, height: 26, touchAction: 'none', zIndex: 4, ...style }}
+              />
+            ))}
+
+            {/* 4 Thick White Midpoint Edge Bars anchored to the active crop frame */}
+            {(
+              [
+                ['n', { top: -borderPxY - 4, left: '50%', transform: 'translateX(-50%)', width: 30, height: 5, borderRadius: 1, cursor: 'ns-resize' }],
+                ['s', { bottom: -borderPxY - 4, left: '50%', transform: 'translateX(-50%)', width: 30, height: 5, borderRadius: 1, cursor: 'ns-resize' }],
+                ['w', { left: -borderPxX - 4, top: '50%', transform: 'translateY(-50%)', width: 5, height: 30, borderRadius: 1, cursor: 'ew-resize' }],
+                ['e', { right: -borderPxX - 4, top: '50%', transform: 'translateY(-50%)', width: 5, height: 30, borderRadius: 1, cursor: 'ew-resize' }]
+              ] as [HandleType, React.CSSProperties][]
+            ).map(([id, style]) => (
+              <div
+                key={id}
+                onPointerDown={startHandleDrag(id)}
+                style={{ position: 'absolute', background: '#ffffff', touchAction: 'none', zIndex: 4, ...style }}
+              />
+            ))}
           </div>
-
-          {/* 4 Thick White L-Shaped Corner Brackets fixed to the paper canvas edges */}
-          {(
-            [
-              ['nw', { top: -4, left: -4, borderTop: '5px solid #fff', borderLeft: '5px solid #fff', borderTopLeftRadius: 2, cursor: 'nwse-resize' }],
-              ['ne', { top: -4, right: -4, borderTop: '5px solid #fff', borderRight: '5px solid #fff', borderTopRightRadius: 2, cursor: 'nesw-resize' }],
-              ['sw', { bottom: -4, left: -4, borderBottom: '5px solid #fff', borderLeft: '5px solid #fff', borderBottomLeftRadius: 2, cursor: 'nesw-resize' }],
-              ['se', { bottom: -4, right: -4, borderBottom: '5px solid #fff', borderRight: '5px solid #fff', borderBottomRightRadius: 2, cursor: 'nwse-resize' }]
-            ] as [HandleType, React.CSSProperties][]
-          ).map(([id, style]) => (
-            <div
-              key={id}
-              onPointerDown={startHandleDrag(id)}
-              style={{ position: 'absolute', width: 26, height: 26, touchAction: 'none', zIndex: 4, ...style }}
-            />
-          ))}
-
-          {/* 4 Thick White Midpoint Edge Bars fixed to the paper canvas edges */}
-          {(
-            [
-              ['n', { top: -4, left: '50%', transform: 'translateX(-50%)', width: 30, height: 5, borderRadius: 1, cursor: 'ns-resize' }],
-              ['s', { bottom: -4, left: '50%', transform: 'translateX(-50%)', width: 30, height: 5, borderRadius: 1, cursor: 'ns-resize' }],
-              ['w', { left: -4, top: '50%', transform: 'translateY(-50%)', width: 5, height: 30, borderRadius: 1, cursor: 'ew-resize' }],
-              ['e', { right: -4, top: '50%', transform: 'translateY(-50%)', width: 5, height: 30, borderRadius: 1, cursor: 'ew-resize' }]
-            ] as [HandleType, React.CSSProperties][]
-          ).map(([id, style]) => (
-            <div
-              key={id}
-              onPointerDown={startHandleDrag(id)}
-              style={{ position: 'absolute', background: '#ffffff', touchAction: 'none', zIndex: 4, ...style }}
-            />
-          ))}
         </div>
       </div>
 

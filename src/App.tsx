@@ -405,7 +405,7 @@ export const App: React.FC = () => {
               overflow: 'hidden',
               position: 'relative',
               paddingTop: isToolsFullscreen ? 'var(--safe-top)' : 0,
-              background: isToolsFullscreen ? '#080F1C' : undefined
+              background: isToolsFullscreen ? '#000000' : undefined
             }}
           >
             {activeTab === 'canvas' && (
@@ -421,6 +421,7 @@ export const App: React.FC = () => {
                 project={activeProject}
                 theme={theme}
                 onUpdateAdjustments={handleUpdateAdjustments}
+                onUpdateViewport={handleUpdateViewport}
               />
             )}
             {activeTab === 'grid' && (
@@ -428,6 +429,7 @@ export const App: React.FC = () => {
                 project={activeProject}
                 theme={theme}
                 onUpdateGrid={handleUpdateGrid}
+                onUpdateViewport={handleUpdateViewport}
                 onOpenColorIdentifier={() => setShowColorPicker(true)}
               />
             )}
@@ -448,6 +450,7 @@ export const App: React.FC = () => {
               <ExportTab
                 project={activeProject}
                 theme={theme}
+                onUpdateViewport={handleUpdateViewport}
               />
             )}
 

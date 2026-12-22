@@ -168,6 +168,30 @@ export function adaptCropRectToAspect(
   };
 }
 
+/** Shared zoom clamp for Adjustments, Grid, Tools, and Export stages (10% to 2,000%). */
+export function clampViewportScale(scale: number): number {
+  return Math.max(0.1, Math.min(20, scale));
+}
+
+/**
+ * Computes anchored viewport zoom around (relX, relY) relative to the stage center
+ * so pinch/wheel zoom stays locked directly under the user's fingers or cursor.
+ */
+export function zoomViewportAtPoint(
+  start: { scale: number; offsetX: number; offsetY: number },
+  nextRawScale: number,
+  relX: number,
+  relY: number
+): { scale: number; offsetX: number; offsetY: number } {
+  const scale = clampViewportScale(nextRawScale);
+  const ratio = scale / Math.max(0.01, start.scale);
+  return {
+    scale,
+    offsetX: relX - (relX - start.offsetX) * ratio,
+    offsetY: relY - (relY - start.offsetY) * ratio
+  };
+}
+
 /**
  * Moves/pans the image inside the fixed canvas/grid frame by normalized crop delta.
  * Dragging the image RIGHT (dx > 0) shifts the crop window LEFT.
