@@ -100,19 +100,19 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const isQuarterTurned = canvas.quarterTurns % 2 === 1;
   const effImgW = isQuarterTurned ? rawImgH : rawImgW;
   const effImgH = isQuarterTurned ? rawImgW : rawImgH;
-  const canvasAspect = canvas.widthMm / Math.max(1, canvas.heightMm);
+  const imgAspect = effImgW / Math.max(1, effImgH);
 
-  // Fit the complete Canvas (A4/A3/etc.) centered inside the stage preserving exact aspect ratio
-  let sheetW = stageSize.w;
-  let sheetH = sheetW / canvasAspect;
-  if (sheetH > stageSize.h) {
-    sheetH = stageSize.h;
-    sheetW = sheetH * canvasAspect;
+  // Fit the FULL reference photo centered inside the stage so dragging crop handles
+  // visibly moves the white crop box over the stationary photo (matching reference screenshot!)
+  let imgW = stageSize.w;
+  let imgH = imgW / imgAspect;
+  if (imgH > stageSize.h) {
+    imgH = stageSize.h;
+    imgW = imgH * imgAspect;
   }
 
-  // Scaled sheet dimensions (true-vector zoom keeps grid lines & labels crisp at every zoom level!)
-  const scaledW = sheetW * view.scale;
-  const scaledH = sheetH * view.scale;
+  const scaledImgW = imgW * view.scale;
+  const scaledImgH = imgH * view.scale;
 
   // Border calculations for inner grid area
   const borderMm = clampBorderMm(
@@ -127,9 +127,13 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const crop = canvas.cropRect;
   const cropW = Math.max(0.05, crop.right - crop.left);
   const cropH = Math.max(0.05, crop.bottom - crop.top);
+  const cropPxX = crop.left * scaledImgW;
+  const cropPxY = crop.top * scaledImgH;
+  const cropPxW = cropW * scaledImgW;
+  const cropPxH = cropH * scaledImgH;
 
-  const borderPxX = (borderMm / canvas.widthMm) * scaledW;
-  const borderPxY = (borderMm / canvas.heightMm) * scaledH;
+  const borderPxX = (borderMm / canvas.widthMm) * cropPxW;
+  const borderPxY = (borderMm / canvas.heightMm) * cropPxH;
 
   const borderRgb = hexToRgb(canvas.borderColorHex ?? '#ffffff');
   const borderAlpha = canvas.borderOpacity ?? 0;
@@ -186,8 +190,8 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
       startRect: { ...canvas.cropRect },
       startViewX: viewRef.current.x,
       startViewY: viewRef.current.y,
-      boxW: Math.max(1, scaledW - 2 * borderPxX),
-      boxH: Math.max(1, scaledH - 2 * borderPxY)
+      boxW: Math.max(1, scaledImgW),
+      boxH: Math.max(1, scaledImgH)
     };
   };
 
@@ -362,7 +366,6 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const flipScaleX = canvas.flipHorizontal ? -1 : 1;
   // Auto cover-scale so straightening never exposes empty triangles
   const fineRad = (Math.abs(canvas.rotationDeg) * Math.PI) / 180;
-  const imgAspect = effImgW / Math.max(1, effImgH);
   const straightenScale = Math.cos(fineRad) + Math.sin(fineRad) * Math.max(imgAspect, 1 / imgAspect);
 
   return (
@@ -389,130 +392,123 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
           cursor: view.scale > 1.01 ? 'grab' : 'default'
         }}
       >
-        {/* Single Unified Zoom & Pan Container: moves image, grid, border & handles TOGETHER in lockstep */}
+        {/* Unified Zoom & Pan Container wrapping FULL photo + active crop frame + grid + handles */}
         <div
           style={{
             position: 'relative',
-            width: scaledW,
-            height: scaledH,
+            width: scaledImgW,
+            height: scaledImgH,
             flexShrink: 0,
             userSelect: 'none',
-            boxSizing: 'border-box',
-            borderStyle: borderMm > 0 ? 'solid' : 'none',
-            borderWidth: `${borderPxY}px ${borderPxX}px`,
-            borderColor: borderBg,
             transform: `translate(${view.x}px, ${view.y}px)`,
-            willChange: 'transform',
-            boxShadow: '0 6px 24px rgba(0, 0, 0, 0.55)'
+            willChange: 'transform'
           }}
         >
-          {/* Layer 1: Solid black backing strictly inside crop area (for zoomed-out letterbox margins) */}
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: '#000000',
-              zIndex: 1,
-              pointerEvents: 'none'
-            }}
-          />
-
-          {/* Layer 2: Full unclipped photo layer — bleeds smoothly outside crop box when cropped/framed */}
-          <div
-            style={{
-              position: 'absolute',
-              left: `${(-crop.left / cropW) * 100}%`,
-              top: `${(-crop.top / cropH) * 100}%`,
-              width: `${(1 / cropW) * 100}%`,
-              height: `${(1 / cropH) * 100}%`,
-              transform: `scaleX(${flipScaleX}) rotate(${totalRotation}deg) scale(${straightenScale.toFixed(4)})`,
-              transformOrigin: 'center center',
-              zIndex: 2,
-              pointerEvents: 'none'
-            }}
-          >
+          {/* Full reference photo (stays stationary while dragging white crop handles) */}
+          <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 2, pointerEvents: 'none' }}>
             <img
               src={project.sourceDataUrl}
               alt={project.title}
               draggable={false}
               style={{
-                width: '100%',
-                height: '100%',
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                width: isQuarterTurned ? scaledImgH : scaledImgW,
+                height: isQuarterTurned ? scaledImgW : scaledImgH,
                 objectFit: 'cover',
                 display: 'block',
-                filter: filterCss
+                filter: filterCss,
+                transform: `translate(-50%, -50%) scaleX(${flipScaleX}) rotate(${totalRotation}deg) scale(${straightenScale.toFixed(4)})`,
+                transformOrigin: 'center center'
               }}
             />
           </div>
 
-          {/* Layer 3: 4-panel dimmed scrim outside crop frame (keeps inside bright & crisp!) */}
-          <div style={{ position: 'absolute', left: -16000, right: -16000, top: -16000, height: 16000 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', left: -16000, right: -16000, bottom: -16000, height: 16000 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', left: -16000, top: -borderPxY, bottom: -borderPxY, width: 16000 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', right: -16000, top: -borderPxY, bottom: -borderPxY, width: 16000 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          {/* 4-panel dimmed scrim outside active crop frame (keeps excluded parts visible but dimmed!) */}
+          <div style={{ position: 'absolute', left: -16000, right: -16000, top: -16000, height: 16000 + cropPxY, background: 'rgba(18, 22, 30, 0.56)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -16000, right: -16000, top: cropPxY + cropPxH, height: 16000, background: 'rgba(18, 22, 30, 0.56)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -16000, top: cropPxY, width: 16000 + cropPxX, height: cropPxH, background: 'rgba(18, 22, 30, 0.56)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: cropPxX + cropPxW, top: cropPxY, width: 16000, height: cropPxH, background: 'rgba(18, 22, 30, 0.56)', zIndex: 3, pointerEvents: 'none' }} />
 
-          {/* Layer 4: True-vector Grid Overlay locked directly to the scaled photo & canvas */}
+          {/* Active Crop Frame (matches A4/A3/etc. proportions, optional border, live grid & 8 white handles) */}
           <div
             style={{
-              position: 'relative',
-              width: '100%',
-              height: '100%',
-              overflow: 'hidden',
+              position: 'absolute',
+              left: cropPxX,
+              top: cropPxY,
+              width: cropPxW,
+              height: cropPxH,
+              boxSizing: 'border-box',
+              borderStyle: borderMm > 0 ? 'solid' : 'none',
+              borderWidth: `${borderPxY}px ${borderPxX}px`,
+              borderColor: borderBg,
               zIndex: 4,
               pointerEvents: 'none'
             }}
           >
-            {grid.isCustomized ? (
-              <GridOverlaySvg
-                innerWidthMm={innerWidthMm}
-                innerHeightMm={innerHeightMm}
-                grid={grid}
-                zoomScale={view.scale}
+            {/* Dark matte behind cropped-out letterbox margins (only where frame extends past photo) */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'transparent',
+                overflow: 'hidden',
+                pointerEvents: 'none'
+              }}
+            >
+              {grid.isCustomized ? (
+                <GridOverlaySvg
+                  innerWidthMm={innerWidthMm}
+                  innerHeightMm={innerHeightMm}
+                  grid={grid}
+                  zoomScale={view.scale}
+                />
+              ) : (
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+                >
+                  <line x1="50" y1="0" x2="50" y2="100" stroke="rgba(255,255,255,0.45)" strokeWidth="0.9" vectorEffect="non-scaling-stroke" />
+                  <line x1="0" y1="33.333" x2="100" y2="33.333" stroke="rgba(255,255,255,0.45)" strokeWidth="0.9" vectorEffect="non-scaling-stroke" />
+                  <line x1="0" y1="66.666" x2="100" y2="66.666" stroke="rgba(255,255,255,0.45)" strokeWidth="0.9" vectorEffect="non-scaling-stroke" />
+                </svg>
+              )}
+            </div>
+
+            {/* 4 Thick White L-Shaped Corner Brackets */}
+            {(
+              [
+                ['nw', { top: -borderPxY - 3, left: -borderPxX - 3, borderTop: '5px solid #fff', borderLeft: '5px solid #fff', cursor: 'nwse-resize' }],
+                ['ne', { top: -borderPxY - 3, right: -borderPxX - 3, borderTop: '5px solid #fff', borderRight: '5px solid #fff', cursor: 'nesw-resize' }],
+                ['sw', { bottom: -borderPxY - 3, left: -borderPxX - 3, borderBottom: '5px solid #fff', borderLeft: '5px solid #fff', cursor: 'nesw-resize' }],
+                ['se', { bottom: -borderPxY - 3, right: -borderPxX - 3, borderBottom: '5px solid #fff', borderRight: '5px solid #fff', cursor: 'nwse-resize' }]
+              ] as [HandleType, React.CSSProperties][]
+            ).map(([id, style]) => (
+              <div
+                key={id}
+                onPointerDown={startHandleDrag(id)}
+                style={{ position: 'absolute', width: 24, height: 24, touchAction: 'none', pointerEvents: 'auto', zIndex: 10, ...style }}
               />
-            ) : (
-              <svg
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
-              >
-                <line x1="50" y1="0" x2="50" y2="100" stroke="rgba(255,255,255,0.45)" strokeWidth="0.9" vectorEffect="non-scaling-stroke" />
-                <line x1="0" y1="33.333" x2="100" y2="33.333" stroke="rgba(255,255,255,0.45)" strokeWidth="0.9" vectorEffect="non-scaling-stroke" />
-                <line x1="0" y1="66.666" x2="100" y2="66.666" stroke="rgba(255,255,255,0.45)" strokeWidth="0.9" vectorEffect="non-scaling-stroke" />
-              </svg>
-            )}
+            ))}
+
+            {/* 4 Thick White Midpoint Edge Bars */}
+            {(
+              [
+                ['n', { top: -borderPxY - 3, left: '50%', transform: 'translateX(-50%)', width: 28, height: 5, cursor: 'ns-resize' }],
+                ['s', { bottom: -borderPxY - 3, left: '50%', transform: 'translateX(-50%)', width: 28, height: 5, cursor: 'ns-resize' }],
+                ['w', { left: -borderPxX - 3, top: '50%', transform: 'translateY(-50%)', width: 5, height: 28, cursor: 'ew-resize' }],
+                ['e', { right: -borderPxX - 3, top: '50%', transform: 'translateY(-50%)', width: 5, height: 28, cursor: 'ew-resize' }]
+              ] as [HandleType, React.CSSProperties][]
+            ).map(([id, style]) => (
+              <div
+                key={id}
+                onPointerDown={startHandleDrag(id)}
+                style={{ position: 'absolute', background: '#ffffff', touchAction: 'none', pointerEvents: 'auto', zIndex: 10, ...style }}
+              />
+            ))}
           </div>
-
-          {/* 4 Thick White L-Shaped Corner Brackets */}
-          {(
-            [
-              ['nw', { top: -borderPxY - 3, left: -borderPxX - 3, borderTop: '5px solid #fff', borderLeft: '5px solid #fff', cursor: 'nwse-resize' }],
-              ['ne', { top: -borderPxY - 3, right: -borderPxX - 3, borderTop: '5px solid #fff', borderRight: '5px solid #fff', cursor: 'nesw-resize' }],
-              ['sw', { bottom: -borderPxY - 3, left: -borderPxX - 3, borderBottom: '5px solid #fff', borderLeft: '5px solid #fff', cursor: 'nesw-resize' }],
-              ['se', { bottom: -borderPxY - 3, right: -borderPxX - 3, borderBottom: '5px solid #fff', borderRight: '5px solid #fff', cursor: 'nwse-resize' }]
-            ] as [HandleType, React.CSSProperties][]
-          ).map(([id, style]) => (
-            <div
-              key={id}
-              onPointerDown={startHandleDrag(id)}
-              style={{ position: 'absolute', width: 24, height: 24, touchAction: 'none', zIndex: 10, ...style }}
-            />
-          ))}
-
-          {/* 4 Thick White Midpoint Edge Bars */}
-          {(
-            [
-              ['n', { top: -borderPxY - 3, left: '50%', transform: 'translateX(-50%)', width: 28, height: 5, cursor: 'ns-resize' }],
-              ['s', { bottom: -borderPxY - 3, left: '50%', transform: 'translateX(-50%)', width: 28, height: 5, cursor: 'ns-resize' }],
-              ['w', { left: -borderPxX - 3, top: '50%', transform: 'translateY(-50%)', width: 5, height: 28, cursor: 'ew-resize' }],
-              ['e', { right: -borderPxX - 3, top: '50%', transform: 'translateY(-50%)', width: 5, height: 28, cursor: 'ew-resize' }]
-            ] as [HandleType, React.CSSProperties][]
-          ).map(([id, style]) => (
-            <div
-              key={id}
-              onPointerDown={startHandleDrag(id)}
-              style={{ position: 'absolute', background: '#ffffff', touchAction: 'none', zIndex: 10, ...style }}
-            />
-          ))}
         </div>
       </div>
 
