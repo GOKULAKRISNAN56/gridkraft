@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+android/
+ios/
+*.apk
+*.aab
+
+# Logs & local files
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*

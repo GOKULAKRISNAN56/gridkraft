@@ -1,0 +1,436 @@
+:root {
+  --bg-main: #080F1C;
+  --bg-card: #111C2E;
+  --bg-secondary: #172B3C;
+  --accent: #2583F5;
+  --text-primary: #FFFFFF;
+  --text-secondary: #AAB5C5;
+  --border-color: #263449;
+  --slider-track: #536176;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  color-scheme: dark;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overflow-x: hidden;
+  background: var(--bg-main);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  overscroll-behavior: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  touch-action: manipulation;
+}
+
+/* Mobile-only full-bleed viewport shell (Android/iOS phones & tablets, portrait & landscape) */
+.app-outer {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-main);
+}
+
+.app-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-main);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
+/* Top Navigation Header (mobile-only compact bar respecting safe-area top) */
+.top-nav {
+  min-height: calc(50px + var(--safe-top));
+  padding-top: var(--safe-top);
+  padding-left: 10px;
+  padding-right: 8px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+  z-index: 35;
+}
+
+.top-nav-btn {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  flex-shrink: 0;
+}
+
+.top-nav-btn:hover,
+.top-nav-btn:active {
+  background: var(--bg-secondary);
+  border-color: var(--border-color);
+}
+
+.top-nav-btn.danger:hover,
+.top-nav-btn.danger:active {
+  color: #f87171;
+}
+
+/* Show text labels only when phone/tablet width comfortably fits them */
+.top-nav-label {
+  display: none;
+}
+
+@media (min-width: 560px) {
+  .top-nav-label {
+    display: inline;
+  }
+}
+
+/* Strictly mobile-only vertical workspace stack (image stage top, control panel bottom) */
+.editor-workspace {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.editor-stage-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 180px;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+  background: var(--bg-main);
+}
+
+.editor-panel-area {
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border-color);
+  position: relative;
+  overflow: visible;
+  z-index: 25;
+}
+
+/* Compact phone landscape tuning — keep image stage prominent without horizontal overflow */
+@media (orientation: landscape) and (max-height: 520px) {
+  .top-nav {
+    min-height: calc(42px + var(--safe-top));
+  }
+
+  .editor-stage-area {
+    min-height: 120px;
+  }
+
+  .editor-panel-area {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    gap: 8px !important;
+  }
+
+  .bottom-nav-bar {
+    height: calc(48px + var(--safe-bottom)) !important;
+    min-height: calc(48px + var(--safe-bottom)) !important;
+  }
+}
+
+/* Bottom Navigation Bar respecting iPhone home indicator safe area */
+.bottom-nav-bar {
+  height: calc(58px + var(--safe-bottom));
+  min-height: calc(58px + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--bg-card);
+  border-top: 1px solid var(--border-color);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: stretch;
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+/* Unified Dark UI controls */
+.dark-field {
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+}
+
+.dark-pill-btn {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.dark-pill-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+/* Range sliders — touch-friendly thumbs */
+input[type='range'].grid-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 30px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].grid-slider:focus {
+  outline: none;
+}
+
+input[type='range'].grid-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--slider-track);
+}
+
+input[type='range'].grid-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2px solid var(--accent);
+  margin-top: -8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+input[type='range'].grid-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--slider-track);
+}
+
+input[type='range'].grid-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2px solid var(--accent);
+}
+
+/* Transparent-track white-thumb slider used over active fill tracks */
+input[type='range'].adj-center-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+}
+
+input[type='range'].adj-center-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2px solid var(--accent);
+  margin-top: -8px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+}
+
+input[type='range'].adj-center-slider::-moz-range-track {
+  height: 4px;
+  background: transparent;
+}
+
+input[type='range'].adj-center-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+}
+
+/* White slider used inside floating blue Compare opacity pill */
+input[type='range'].compare-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].compare-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+input[type='range'].compare-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  margin-top: -8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+input[type='range'].compare-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+input[type='range'].compare-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: none;
+}
+
+@media (pointer: coarse) {
+  input[type='range'].adj-center-slider::-webkit-slider-thumb,
+  input[type='range'].grid-slider::-webkit-slider-thumb,
+  input[type='range'].compare-slider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -9px;
+  }
+}
+
+/* Subtle transparency checkerboard for Border color swatch */
+.checkerboard-swatch {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #d8dfe8 25%, transparent 25%),
+    linear-gradient(-45deg, #d8dfe8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d8dfe8 75%),
+    linear-gradient(-45deg, transparent 75%, #d8dfe8 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+/* Subtle hidden scrollbars */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Form controls inside editor/settings panels */
+.panel-select,
+.panel-input {
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  font-size: 13px;
+  padding: 0 8px;
+}
+
+.panel-select:focus,
+.panel-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Hide native browser number spinners */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  overflow: hidden;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}

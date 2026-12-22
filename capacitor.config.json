@@ -1,0 +1,13 @@
+{
+  "appId": "com.gridkraft.app",
+  "appName": "GridKraft",
+  "webDir": "dist",
+  "backgroundColor": "#080F1C",
+  "android": {
+    "backgroundColor": "#080F1C",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
