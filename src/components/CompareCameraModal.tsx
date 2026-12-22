@@ -253,15 +253,16 @@ export const CompareCameraModal: React.FC<CompareCameraModalProps> = ({
           onClick={() => setIsFullscreen(false)}
           style={{
             position: 'absolute',
-            top: 14,
-            right: 14,
-            padding: '6px 12px',
+            top: 'calc(14px + var(--safe-top))',
+            right: 'calc(14px + var(--safe-right))',
+            padding: '8px 14px',
             borderRadius: 16,
             border: 'none',
-            background: 'rgba(25,118,210,0.9)',
+            background: 'rgba(25,118,210,0.92)',
             color: '#fff',
-            fontSize: 12,
+            fontSize: 12.5,
             fontWeight: 600,
+            boxShadow: '0 4px 14px rgba(0,0,0,0.4)',
             zIndex: 30,
             cursor: 'pointer'
           }}

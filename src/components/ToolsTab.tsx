@@ -724,6 +724,7 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
         isLocked={viewport.isLocked}
         isHideGridActive={showOpacitySlider || masterOpacity < 0.05}
         isFullscreen={viewport.isFullscreen}
+        padSafeBottom={viewport.isFullscreen}
         onCompare={onOpenCompare}
         onFindColour={onOpenFindColour}
         onToggleRealSize={handleToggleRealSize}

@@ -86,7 +86,14 @@ export const App: React.FC = () => {
         setProjects(samples);
         await saveProjects(samples);
       } else {
-        setProjects(loadedProjects);
+        // Never reopen trapped in fullscreen from persisted state
+        setProjects(
+          loadedProjects.map((p) =>
+            p.viewport.isFullscreen
+              ? { ...p, viewport: { ...p.viewport, isFullscreen: false } }
+              : p
+          )
+        );
       }
       setReady(true);
     })();
@@ -249,13 +256,21 @@ export const App: React.FC = () => {
         offsetX: 0,
         offsetY: 0,
         viewQuarterTurns: 0,
-        isRealSize: false
+        isRealSize: false,
+        isFullscreen: false
       }
     }));
     showToast('Image settings reset');
   };
 
   const handleOpenProject = (id: string) => {
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === id && p.viewport.isFullscreen
+          ? { ...p, viewport: { ...p.viewport, isFullscreen: false } }
+          : p
+      )
+    );
     setActiveProjectId(id);
     setActiveTab('canvas');
     setShowAllProjects(false);
@@ -346,11 +361,15 @@ export const App: React.FC = () => {
     );
   }
 
+  const isToolsFullscreen = Boolean(
+    activeProject && activeTab === 'tools' && activeProject.viewport.isFullscreen
+  );
+
   return (
     <div className="app-outer">
       <div className="app-shell" style={{ background: theme.backgroundCss }}>
-        {/* Compact Mobile Top Navigation (hidden only in Fullscreen drawing mode) */}
-        {!(activeProject && activeProject.viewport.isFullscreen) && (
+        {/* Compact Mobile Top Navigation (hidden only in Tools Fullscreen mode) */}
+        {!isToolsFullscreen && (
           <TopNavBar
             projectTitle={activeProject?.title}
             isEditorActive={!!activeProject}
@@ -377,7 +396,18 @@ export const App: React.FC = () => {
             onOpenAllProjects={() => setShowAllProjects(true)}
           />
         ) : (
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              position: 'relative',
+              paddingTop: isToolsFullscreen ? 'var(--safe-top)' : 0,
+              background: isToolsFullscreen ? '#080F1C' : undefined
+            }}
+          >
             {activeTab === 'canvas' && (
               <CanvasTab
                 project={activeProject}
@@ -421,7 +451,7 @@ export const App: React.FC = () => {
               />
             )}
 
-            {!activeProject.viewport.isFullscreen && (
+            {!isToolsFullscreen && (
               <BottomNavBar
                 activeTab={activeTab}
                 onSelectTab={setActiveTab}

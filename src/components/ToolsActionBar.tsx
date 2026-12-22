@@ -8,6 +8,8 @@ interface ToolsActionBarProps {
   isLocked: boolean;
   isHideGridActive: boolean;
   isFullscreen: boolean;
+  /** Add bottom safe-area inset when BottomNavBar is hidden in fullscreen */
+  padSafeBottom?: boolean;
   onCompare: () => void;
   onFindColour: () => void;
   onToggleRealSize: () => void;
@@ -134,6 +136,7 @@ export const ToolsActionBar: React.FC<ToolsActionBarProps> = ({
   isLocked,
   isHideGridActive,
   isFullscreen,
+  padSafeBottom = false,
   onCompare,
   onFindColour,
   onToggleRealSize,
@@ -159,8 +162,9 @@ export const ToolsActionBar: React.FC<ToolsActionBarProps> = ({
   return (
     <div
       style={{
-        height: 68,
-        minHeight: 68,
+        height: padSafeBottom ? 'calc(68px + var(--safe-bottom))' : 68,
+        minHeight: padSafeBottom ? 'calc(68px + var(--safe-bottom))' : 68,
+        paddingBottom: padSafeBottom ? 'var(--safe-bottom)' : 0,
         background: '#172B3C',
         borderTop: '1px solid #263449',
         display: 'grid',
