@@ -10,7 +10,6 @@ import {
   Undo2
 } from 'lucide-react';
 import {
-  CanvasState,
   DrawingState,
   DrawingStroke,
   DrawingToolType,
@@ -23,7 +22,6 @@ import { clampBorderMm } from '../utils/units';
 import { EditorCanvasView } from './EditorCanvasView';
 import { ToolsActionBar } from './ToolsActionBar';
 import { StickyEdgeLabels } from './StickyEdgeLabels';
-import { FitFillControls } from './FitFillControls';
 
 interface ToolsTabProps {
   project: Project;
@@ -31,7 +29,6 @@ interface ToolsTabProps {
   dpiCalibrationFactor: number;
   onUpdateViewport: (patch: Partial<ViewportState>) => void;
   onUpdateGrid: (patch: Partial<GridState>) => void;
-  onUpdateCanvas: (patch: Partial<CanvasState>) => void;
   onUpdateDrawing: (drawing: DrawingState) => void;
   onOpenCalibrateRealSize: () => void;
   onOpenCompare: () => void;
@@ -47,7 +44,6 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
   dpiCalibrationFactor,
   onUpdateViewport,
   onUpdateGrid,
-  onUpdateCanvas,
   onUpdateDrawing,
   onOpenCalibrateRealSize,
   onOpenCompare,
@@ -399,7 +395,7 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
           </div>
         )}
 
-        {/* Top-right Quick Actions: Fit/Fill + Draw toggle + 90° Rotate */}
+        {/* Top-right Quick Actions: Draw toggle + 90° Rotate */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           style={{
@@ -409,20 +405,9 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            zIndex: 24,
-            flexWrap: 'wrap',
-            justifyContent: 'flex-end'
+            zIndex: 24
           }}
         >
-          {!drawMode && (
-            <FitFillControls
-              project={project}
-              onUpdateCanvas={onUpdateCanvas}
-              onAfterApply={() =>
-                onUpdateViewport({ isRealSize: false, scale: 1, offsetX: 0, offsetY: 0 })
-              }
-            />
-          )}
           <button
             type="button"
             onClick={() => setDrawMode((v) => !v)}

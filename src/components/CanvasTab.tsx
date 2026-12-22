@@ -14,7 +14,6 @@ import { hexToRgb } from '../utils/colorMath';
 import { GridOverlaySvg } from './GridOverlaySvg';
 import { ColorPickerPopup } from './ColorPickerPopup';
 import { NumericField } from './NumericField';
-import { FitFillControls } from './FitFillControls';
 
 interface CanvasTabProps {
   project: Project;
@@ -334,13 +333,6 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
           cursor: 'grab'
         }}
       >
-        {/* Top-right Quick Fit pills: Fit (zoom out) & Fill (zoom in) */}
-        <FitFillControls
-          project={project}
-          onUpdateCanvas={onUpdateCanvas}
-          style={{ position: 'absolute', top: 10, right: 10 }}
-        />
-
         {/* Fixed Canvas / Grid Frame centered on stage:
             - Layer 1: #000000 matte inside frame (shows behind zoomed-out margins)
             - Layer 2: Unclipped photo extending across the full stage when zoomed in

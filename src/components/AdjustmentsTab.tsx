@@ -1,16 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { Check, Contrast, Droplets, LucideIcon, Palette, RotateCcw, Sun } from 'lucide-react';
-import { AdjustmentsState, CanvasState, DEFAULT_ADJUSTMENTS, Project } from '../types/project';
+import { AdjustmentsState, DEFAULT_ADJUSTMENTS, Project } from '../types/project';
 import { AppTheme } from '../data/themes';
 import { EditorCanvasView } from './EditorCanvasView';
 import { StickyEdgeLabels } from './StickyEdgeLabels';
-import { FitFillControls } from './FitFillControls';
 
 interface AdjustmentsTabProps {
   project: Project;
   theme: AppTheme;
   onUpdateAdjustments: (patch: Partial<AdjustmentsState>) => void;
-  onUpdateCanvas: (patch: Partial<CanvasState>) => void;
 }
 
 const DarkCheckbox: React.FC<{
@@ -148,8 +146,7 @@ const CenterZeroSlider: React.FC<{
 
 export const AdjustmentsTab: React.FC<AdjustmentsTabProps> = ({
   project,
-  onUpdateAdjustments,
-  onUpdateCanvas
+  onUpdateAdjustments
 }) => {
   const { adjustments, canvas } = project;
   const stageRef = useRef<HTMLDivElement>(null);
@@ -289,13 +286,6 @@ export const AdjustmentsTab: React.FC<AdjustmentsTabProps> = ({
           offsetX={view.x}
           offsetY={view.y}
           verticalAlign="center"
-        />
-
-        <FitFillControls
-          project={project}
-          onUpdateCanvas={onUpdateCanvas}
-          onAfterApply={() => setView({ scale: 1, x: 0, y: 0 })}
-          style={{ position: 'absolute', top: 10, right: 10 }}
         />
       </div>
 

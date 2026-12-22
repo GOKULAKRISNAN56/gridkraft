@@ -1,17 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CameraOff } from 'lucide-react';
-import { CanvasState, EditorTab, GridState, Project } from '../types/project';
+import { EditorTab, GridState, Project } from '../types/project';
 import { AppTheme } from '../data/themes';
 import { EditorCanvasView } from './EditorCanvasView';
 import { ToolsActionBar } from './ToolsActionBar';
 import { BottomNavBar } from './BottomNavBar';
-import { FitFillControls } from './FitFillControls';
 
 interface CompareCameraModalProps {
   project: Project;
   theme: AppTheme;
   onUpdateGrid: (patch: Partial<GridState>) => void;
-  onUpdateCanvas: (patch: Partial<CanvasState>) => void;
   onClose: () => void;
   onFindColour: () => void;
   onSelectTab: (tab: EditorTab) => void;
@@ -21,7 +19,6 @@ export const CompareCameraModal: React.FC<CompareCameraModalProps> = ({
   project,
   theme,
   onUpdateGrid,
-  onUpdateCanvas,
   onClose,
   onFindColour,
   onSelectTab
@@ -189,16 +186,6 @@ export const CompareCameraModal: React.FC<CompareCameraModalProps> = ({
         </div>
 
         {/* Floating Blue Opacity Slider Pill matching Ref Page 6 */}
-        <FitFillControls
-          project={project}
-          onUpdateCanvas={onUpdateCanvas}
-          onAfterApply={() => {
-            setScale(1);
-            setOffset({ x: 0, y: 0 });
-          }}
-          style={{ position: 'absolute', top: 10, right: 10 }}
-        />
-
         <div
           onPointerDown={(e) => e.stopPropagation()}
           style={{

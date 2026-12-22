@@ -77,9 +77,9 @@ export function zoomCropRect(rect: CropRect, factor: number): CropRect {
   const cx = (rect.left + rect.right) / 2;
   const cy = (rect.top + rect.bottom) / 2;
 
-  // Clamp zoom span between 0.06 (~16x macro zoom in) and 4.0 (0.25x zoom out with wide margins)
+  // Clamp zoom span between 0.12 (8x zoom in) and 4.0 (0.25x zoom out with wide margins)
   const desiredW = currW / safeFactor;
-  const scale = Math.max(0.06 / currW, Math.min(4.0 / currW, desiredW / currW));
+  const scale = Math.max(0.12 / currW, Math.min(4.0 / currW, desiredW / currW));
   const nextW = currW * scale;
   const nextH = currH * scale;
 

@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import {
-  CanvasState,
   GridState,
   GridUnit,
   LabelFormat,
@@ -16,13 +15,11 @@ import { EditorCanvasView } from './EditorCanvasView';
 import { ColorPickerPopup } from './ColorPickerPopup';
 import { StickyEdgeLabels } from './StickyEdgeLabels';
 import { NumericField } from './NumericField';
-import { FitFillControls } from './FitFillControls';
 
 interface GridTabProps {
   project: Project;
   theme: AppTheme;
   onUpdateGrid: (patch: Partial<GridState>) => void;
-  onUpdateCanvas: (patch: Partial<CanvasState>) => void;
   onOpenColorIdentifier?: () => void;
 }
 
@@ -106,7 +103,6 @@ const BluePopupMenu: React.FC<{
 export const GridTab: React.FC<GridTabProps> = ({
   project,
   onUpdateGrid,
-  onUpdateCanvas,
   onOpenColorIdentifier
 }) => {
   const { grid, canvas } = project;
@@ -252,13 +248,6 @@ export const GridTab: React.FC<GridTabProps> = ({
           offsetX={view.x}
           offsetY={view.y}
           verticalAlign="center"
-        />
-
-        <FitFillControls
-          project={project}
-          onUpdateCanvas={onUpdateCanvas}
-          onAfterApply={() => setView({ scale: 1, x: 0, y: 0 })}
-          style={{ position: 'absolute', top: 10, right: 10 }}
         />
       </div>
 
