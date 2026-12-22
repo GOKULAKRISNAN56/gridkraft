@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { CanvasState, CropRect, PhysicalUnit, Project } from '../types/project';
 import { INCH_PRESETS, ISO_PRESETS } from '../data/paperPresets';
 import { AppTheme } from '../data/themes';
@@ -158,16 +157,6 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   };
 
   const resetView = () => setView({ scale: 1, x: 0, y: 0 });
-
-  const zoomByFactorAtCenter = (factor: number) => {
-    const el = stageRef.current;
-    if (!el) {
-      setView((v) => ({ ...v, scale: Math.max(0.5, Math.min(20, v.scale * factor)) }));
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    setView((v) => zoomAtPoint(v, v.scale * factor, rect.left + rect.width / 2, rect.top + rect.height / 2));
-  };
 
   // Start either: 1-finger/mouse pan (image + grid together), 2-finger pinch zoom, or 8-handle crop resize
   const startHandleDrag = (handle: HandleType) => (e: React.PointerEvent) => {
@@ -400,120 +389,6 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
           cursor: view.scale > 1.01 ? 'grab' : 'default'
         }}
       >
-        {/* Synchronized Zoom & Reset View Navigation Bar (top-right) */}
-        <div
-          onPointerDown={(e) => e.stopPropagation()}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            position: 'absolute',
-            top: 10,
-            right: 10,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            padding: '3px 5px',
-            borderRadius: 18,
-            background: 'rgba(17, 28, 46, 0.92)',
-            border: '1px solid #263449',
-            boxShadow: '0 4px 14px rgba(0,0,0,0.38)',
-            zIndex: 25
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => zoomByFactorAtCenter(1 / 1.25)}
-            aria-label="Zoom out"
-            title="Zoom out"
-            style={{
-              width: 26,
-              height: 26,
-              borderRadius: '50%',
-              border: 'none',
-              background: 'transparent',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
-          >
-            <Minus size={14} />
-          </button>
-
-          <button
-            type="button"
-            onClick={resetView}
-            title="Reset zoom to 100%"
-            aria-label="Current zoom percentage — tap to reset view"
-            style={{
-              minWidth: 42,
-              height: 24,
-              borderRadius: 6,
-              border: 'none',
-              background: 'transparent',
-              color: '#AAB5C5',
-              fontSize: 11.5,
-              fontWeight: 600,
-              fontVariantNumeric: 'tabular-nums',
-              cursor: 'pointer',
-              padding: '0 2px'
-            }}
-          >
-            {Math.round(view.scale * 100).toLocaleString()}%
-          </button>
-
-          <button
-            type="button"
-            onClick={() => zoomByFactorAtCenter(1.25)}
-            aria-label="Zoom in"
-            title="Zoom in"
-            style={{
-              width: 26,
-              height: 26,
-              borderRadius: '50%',
-              border: 'none',
-              background: 'transparent',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
-          >
-            <Plus size={14} />
-          </button>
-
-          <div style={{ width: 1, height: 16, background: '#263449', margin: '0 2px' }} />
-
-          <button
-            type="button"
-            onClick={resetView}
-            aria-label="Reset View"
-            title="Reset View"
-            style={{
-              height: 26,
-              padding: '0 8px',
-              borderRadius: 13,
-              border: 'none',
-              background:
-                Math.abs(view.scale - 1) > 0.02 || Math.abs(view.x) > 2 || Math.abs(view.y) > 2
-                  ? '#2583F5'
-                  : 'transparent',
-              color: '#FFFFFF',
-              fontSize: 11,
-              fontWeight: 600,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              cursor: 'pointer'
-            }}
-          >
-            <RotateCcw size={12} />
-            <span>Reset View</span>
-          </button>
-        </div>
-
         {/* Single Unified Zoom & Pan Container: moves image, grid, border & handles TOGETHER in lockstep */}
         <div
           style={{
