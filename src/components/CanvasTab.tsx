@@ -144,7 +144,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
     clientY: number
   ) => {
     const el = stageRef.current;
-    const nextScale = Math.max(0.5, Math.min(12, rawNextScale));
+    const nextScale = Math.max(0.5, Math.min(20, rawNextScale));
     if (!el) return { ...baseView, scale: nextScale };
     const rect = el.getBoundingClientRect();
     const rx = clientX - (rect.left + rect.width / 2);
@@ -162,7 +162,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const zoomByFactorAtCenter = (factor: number) => {
     const el = stageRef.current;
     if (!el) {
-      setView((v) => ({ ...v, scale: Math.max(0.5, Math.min(12, v.scale * factor)) }));
+      setView((v) => ({ ...v, scale: Math.max(0.5, Math.min(20, v.scale * factor)) }));
       return;
     }
     const rect = el.getBoundingClientRect();
@@ -460,7 +460,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
               padding: '0 2px'
             }}
           >
-            {Math.round(view.scale * 100)}%
+            {Math.round(view.scale * 100).toLocaleString()}%
           </button>
 
           <button
@@ -571,10 +571,10 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
           </div>
 
           {/* Layer 3: 4-panel dimmed scrim outside crop frame (keeps inside bright & crisp!) */}
-          <div style={{ position: 'absolute', left: -9999, right: -9999, top: -9999, height: 9999 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', left: -9999, right: -9999, bottom: -9999, height: 9999 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', left: -9999, top: -borderPxY, bottom: -borderPxY, width: 9999 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', right: -9999, top: -borderPxY, bottom: -borderPxY, width: 9999 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -16000, right: -16000, top: -16000, height: 16000 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -16000, right: -16000, bottom: -16000, height: 16000 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -16000, top: -borderPxY, bottom: -borderPxY, width: 16000 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', right: -16000, top: -borderPxY, bottom: -borderPxY, width: 16000 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
 
           {/* Layer 4: True-vector Grid Overlay locked directly to the scaled photo & canvas */}
           <div
