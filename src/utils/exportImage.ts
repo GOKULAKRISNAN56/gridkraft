@@ -75,29 +75,44 @@ export async function renderProjectToDataUrl(
   ctx.rect(bx, by, innerW, innerH);
   ctx.clip();
 
+  // Solid matte behind image so zoom-out margins match CanvasTab/EditorCanvasView identically
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(bx, by, innerW, innerH);
+
   ctx.filter = buildFilterCss(adjustments);
   const cropW = Math.max(0.05, c.cropRect.right - c.cropRect.left);
   const cropH = Math.max(0.05, c.cropRect.bottom - c.cropRect.top);
-  const srcX = c.cropRect.left * img.width;
-  const srcY = c.cropRect.top * img.height;
-  const srcW = cropW * img.width;
-  const srcH = cropH * img.height;
+  const drawW = innerW / cropW;
+  const drawH = innerH / cropH;
+  const dx = bx + (-c.cropRect.left / cropW) * innerW;
+  const dy = by + (-c.cropRect.top / cropH) * innerH;
 
-  ctx.translate(bx + innerW / 2, by + innerH / 2);
+  const isQuarter = c.quarterTurns % 2 === 1;
+  const effW = isQuarter ? img.height : img.width;
+  const effH = isQuarter ? img.width : img.height;
+  const imgAspect = effW / Math.max(1, effH);
+  const dstAspect = drawW / Math.max(1, drawH);
+  const fineRad = (Math.abs(c.rotationDeg) * Math.PI) / 180;
+  const straightenScale = Math.cos(fineRad) + Math.sin(fineRad) * Math.max(dstAspect, 1 / dstAspect);
+
+  // Match CSS objectFit: 'cover' inside the transformed wrapper rect
+  let coverW = drawW;
+  let coverH = drawH;
+  if (imgAspect > dstAspect) {
+    coverW = drawH * imgAspect;
+  } else {
+    coverH = drawW / imgAspect;
+  }
+
+  ctx.translate(dx + drawW / 2, dy + drawH / 2);
   ctx.scale(c.flipHorizontal ? -1 : 1, 1);
   ctx.rotate(((c.quarterTurns * 90 + c.rotationDeg) * Math.PI) / 180);
-
-  // Cover inner drawable rect
-  const srcAspect = srcW / srcH;
-  const dstAspect = innerW / innerH;
-  let drawW = innerW;
-  let drawH = innerH;
-  if (srcAspect > dstAspect) {
-    drawW = innerH * srcAspect;
+  ctx.scale(straightenScale, straightenScale);
+  if (isQuarter) {
+    ctx.drawImage(img, -coverH / 2, -coverW / 2, coverH, coverW);
   } else {
-    drawH = innerW / srcAspect;
+    ctx.drawImage(img, -coverW / 2, -coverH / 2, coverW, coverH);
   }
-  ctx.drawImage(img, srcX, srcY, srcW, srcH, -drawW / 2, -drawH / 2, drawW, drawH);
   ctx.restore();
 
   // Draw grid overlay

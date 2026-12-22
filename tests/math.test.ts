@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { toMm, fromMm, clampBorderMm } from '../src/utils/units.ts';
-import { fitCropRectToAspect, resizeCropRectLocked } from '../src/utils/cropMath.ts';
+import { fitCropRectToAspect, containCropRectToAspect, zoomCropRect, panCropRect, resizeCropRectLocked } from '../src/utils/cropMath.ts';
 import { computeGridGeometry, formatCellLabel, formatColEdgeLabel, formatRowEdgeLabel, rowIndexToLetters } from '../src/utils/gridMath.ts';
 import { rgbToHex, hexToRgb, rgbToHsl, rgbToHsv, hsvToRgb, rgbToLab, deltaE2000, deltaEToMatchPercent } from '../src/utils/colorMath.ts';
 
@@ -69,5 +69,18 @@ assert.ok(Math.abs((a4Crop.bottom - a4Crop.top) - (736 / 1308) / (210 / 297)) < 
 const shrunk = resizeCropRectLocked(a4Crop, 'se', -0.2, -0.2, 736, 1308, 210 / 297);
 const shrunkAspect = ((shrunk.right - shrunk.left) * 736) / ((shrunk.bottom - shrunk.top) * 1308);
 assert.ok(Math.abs(shrunkAspect - 210 / 297) < 0.01, `Expected A4 aspect lock, got ${shrunkAspect}`);
+
+// 5. Zoom out to fit (contain) & free zoom/pan inside grid frame
+const containA4 = containCropRectToAspect(736, 1308, 210 / 297);
+assert.ok(containA4.left < 0 && containA4.right > 1, 'Expected horizontal letterbox margins for tall photo inside A4');
+assert.equal(containA4.top, 0);
+assert.equal(containA4.bottom, 1);
+
+const zoomedOut = zoomCropRect(a4Crop, 0.5);
+assert.ok((zoomedOut.right - zoomedOut.left) > (a4Crop.right - a4Crop.left), 'Expected wider window when zooming out');
+const zoomedIn = zoomCropRect(a4Crop, 2.0);
+assert.ok((zoomedIn.right - zoomedIn.left) < (a4Crop.right - a4Crop.left), 'Expected tighter window when zooming in');
+const panned = panCropRect(zoomedOut, 0.1, -0.1);
+assert.ok(panned.left < zoomedOut.left && panned.top > zoomedOut.top, 'Expected panCropRect to shift window opposite to drag');
 
 console.log('ALL MATH TESTS PASSED');

@@ -100,7 +100,7 @@ export const EditorCanvasView: React.FC<EditorCanvasViewProps> = ({
           width: '100%',
           height: '100%',
           overflow: 'hidden',
-          background: '#222',
+          background: '#000000',
           boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.85)'
         }}
       >

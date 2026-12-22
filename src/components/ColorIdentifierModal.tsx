@@ -42,18 +42,36 @@ export const ColorIdentifierModal: React.FC<ColorIdentifierModalProps> = ({
       const ctx = buf.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
 
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, bw, bh);
       ctx.filter = buildFilterCss(adjustments);
       ctx.save();
-      const cropW = Math.max(0.08, c.cropRect.right - c.cropRect.left);
-      const cropH = Math.max(0.08, c.cropRect.bottom - c.cropRect.top);
+      const cropW = Math.max(0.05, c.cropRect.right - c.cropRect.left);
+      const cropH = Math.max(0.05, c.cropRect.bottom - c.cropRect.top);
       const drawW = bw / cropW;
       const drawH = bh / cropH;
       const dx = -c.cropRect.left * drawW;
       const dy = -c.cropRect.top * drawH;
+      const isQuarter = c.quarterTurns % 2 === 1;
+      const effW = isQuarter ? img.height : img.width;
+      const effH = isQuarter ? img.width : img.height;
+      const imgAspect = effW / Math.max(1, effH);
+      const dstAspect = drawW / Math.max(1, drawH);
+      const fineRad = (Math.abs(c.rotationDeg) * Math.PI) / 180;
+      const straightenScale = Math.cos(fineRad) + Math.sin(fineRad) * Math.max(dstAspect, 1 / dstAspect);
+      let coverW = drawW;
+      let coverH = drawH;
+      if (imgAspect > dstAspect) coverW = drawH * imgAspect;
+      else coverH = drawW / imgAspect;
       ctx.translate(dx + drawW / 2, dy + drawH / 2);
       ctx.scale(c.flipHorizontal ? -1 : 1, 1);
       ctx.rotate(((c.quarterTurns * 90 + c.rotationDeg) * Math.PI) / 180);
-      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.scale(straightenScale, straightenScale);
+      if (isQuarter) {
+        ctx.drawImage(img, -coverH / 2, -coverW / 2, coverH, coverW);
+      } else {
+        ctx.drawImage(img, -coverW / 2, -coverH / 2, coverW, coverH);
+      }
       ctx.restore();
 
       samplerCanvasRef.current = buf;
