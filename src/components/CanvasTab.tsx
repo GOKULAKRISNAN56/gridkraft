@@ -315,6 +315,11 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
       <div
         ref={stageRef}
         className="editor-stage-area"
+        onPointerDown={startHandleDrag('move')}
+        onPointerMove={onHandleMove}
+        onPointerUp={endHandleDrag}
+        onPointerCancel={endHandleDrag}
+        onDoubleClick={handleFillIn}
         onWheel={handleWheel}
         onClick={() => {
           setOpenPopup('none');
@@ -324,27 +329,29 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
           background: '#080F1C',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '10px 0'
+          padding: '10px 0',
+          touchAction: 'none',
+          cursor: 'grab'
         }}
       >
-        {/* Top-right Quick Fit pills: Zoom Out to Fit (Fit) & Zoom In to Fit (Fill) */}
+        {/* Top-right Quick Fit pills: Fit (zoom out) & Fill (zoom in) */}
         <FitFillControls
           project={project}
           onUpdateCanvas={onUpdateCanvas}
           style={{ position: 'absolute', top: 10, right: 10 }}
         />
 
-        {/* Fixed Canvas / Grid Frame with 8 white handles, black zoom-out margins & pinch/pan image */}
+        {/* Fixed Canvas / Grid Frame centered on stage:
+            - Layer 1: #000000 matte inside frame (shows behind zoomed-out margins)
+            - Layer 2: Unclipped photo extending across the full stage when zoomed in
+            - Layer 3: 4-panel semi-transparent dark scrim outside the crop box
+            - Layer 4: Crisp grid overlay + border + 8 white handles */}
         <div
-          onPointerMove={onHandleMove}
-          onPointerUp={endHandleDrag}
-          onPointerCancel={endHandleDrag}
           style={{
             position: 'relative',
             width: sheetW,
             height: sheetH,
             userSelect: 'none',
-            touchAction: 'none',
             boxSizing: 'border-box',
             borderStyle: borderMm > 0 ? 'solid' : 'none',
             borderWidth: `${borderPxY}px ${borderPxX}px`,
@@ -352,45 +359,62 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
             boxShadow: '0 6px 24px rgba(0, 0, 0, 0.55)'
           }}
         >
-          {/* Inner draggable/pinchable photo + full grid overlay */}
+          {/* Layer 1: Solid black backing strictly inside crop area (for zoomed-out letterbox margins) */}
           <div
-            onPointerDown={startHandleDrag('move')}
-            onDoubleClick={handleFillIn}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: '#000000',
+              zIndex: 1,
+              pointerEvents: 'none'
+            }}
+          />
+
+          {/* Layer 2: Full unclipped photo layer — bleeds smoothly outside crop box when zoomed in! */}
+          <div
+            style={{
+              position: 'absolute',
+              left: `${(-crop.left / cropW) * 100}%`,
+              top: `${(-crop.top / cropH) * 100}%`,
+              width: `${(1 / cropW) * 100}%`,
+              height: `${(1 / cropH) * 100}%`,
+              transform: `scaleX(${flipScaleX}) rotate(${totalRotation}deg) scale(${straightenScale.toFixed(4)})`,
+              transformOrigin: 'center center',
+              zIndex: 2,
+              pointerEvents: 'none'
+            }}
+          >
+            <img
+              src={project.sourceDataUrl}
+              alt={project.title}
+              draggable={false}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+                filter: filterCss
+              }}
+            />
+          </div>
+
+          {/* Layer 3: 4-panel dimmed scrim outside crop frame (keeps inside bright & crisp!) */}
+          <div style={{ position: 'absolute', left: -2000, right: -2000, top: -2000, height: 2000 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -2000, right: -2000, bottom: -2000, height: 2000 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -2000, top: -borderPxY, bottom: -borderPxY, width: 2000 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', right: -2000, top: -borderPxY, bottom: -borderPxY, width: 2000 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+
+          {/* Layer 4: Full live Grid Overlay clipped cleanly to the crop box */}
+          <div
             style={{
               position: 'relative',
               width: '100%',
               height: '100%',
               overflow: 'hidden',
-              background: '#000000',
-              cursor: 'grab'
+              zIndex: 4,
+              pointerEvents: 'none'
             }}
           >
-            <div
-              style={{
-                position: 'absolute',
-                left: `${(-crop.left / cropW) * 100}%`,
-                top: `${(-crop.top / cropH) * 100}%`,
-                width: `${(1 / cropW) * 100}%`,
-                height: `${(1 / cropH) * 100}%`,
-                transform: `scaleX(${flipScaleX}) rotate(${totalRotation}deg) scale(${straightenScale.toFixed(4)})`,
-                transformOrigin: 'center center',
-                pointerEvents: 'none'
-              }}
-            >
-              <img
-                src={project.sourceDataUrl}
-                alt={project.title}
-                draggable={false}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  display: 'block',
-                  filter: filterCss
-                }}
-              />
-            </div>
-
             {grid.isCustomized ? (
               <GridOverlaySvg
                 innerWidthMm={innerWidthMm}
