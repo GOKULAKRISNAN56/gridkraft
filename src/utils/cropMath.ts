@@ -77,12 +77,89 @@ export function zoomCropRect(rect: CropRect, factor: number): CropRect {
   const cx = (rect.left + rect.right) / 2;
   const cy = (rect.top + rect.bottom) / 2;
 
-  // Clamp zoom span between 0.12 (8x zoom in) and 4.0 (0.25x zoom out with wide margins)
+  // Clamp zoom span between 0.05 (20x / 2,000% zoom in) and 4.0 (0.25x zoom out with wide margins)
   const desiredW = currW / safeFactor;
-  const scale = Math.max(0.12 / currW, Math.min(4.0 / currW, desiredW / currW));
+  const scale = Math.max(0.05 / currW, Math.min(4.0 / currW, desiredW / currW));
   const nextW = currW * scale;
   const nextH = currH * scale;
 
+  return {
+    left: cx - nextW / 2,
+    top: cy - nextH / 2,
+    right: cx + nextW / 2,
+    bottom: cy + nextH / 2
+  };
+}
+
+/**
+ * Zooms the background image inside the fixed paper canvas anchored at normalized
+ * frame coordinates (normX, normY in [0..1]).
+ */
+export function zoomCropRectAtPoint(
+  rect: CropRect,
+  factor: number,
+  normX: number,
+  normY: number
+): CropRect {
+  const safeFactor = Math.max(0.1, factor);
+  const currW = Math.max(0.05, rect.right - rect.left);
+  const currH = Math.max(0.05, rect.bottom - rect.top);
+  const anchorX = rect.left + normX * currW;
+  const anchorY = rect.top + normY * currH;
+
+  const desiredW = currW / safeFactor;
+  const scale = Math.max(0.05 / currW, Math.min(4.0 / currW, desiredW / currW));
+  const nextW = currW * scale;
+  const nextH = currH * scale;
+
+  return {
+    left: anchorX - normX * nextW,
+    top: anchorY - normY * nextH,
+    right: anchorX + (1 - normX) * nextW,
+    bottom: anchorY + (1 - normY) * nextH
+  };
+}
+
+/**
+ * Adjusts ONLY the background image framing (CropRect) when switching to a new
+ * fixed paper canvas aspect ratio, preserving the user's zoom center and scale
+ * while keeping the whole image visible if not already zoomed in.
+ */
+export function adaptCropRectToAspect(
+  prevRect: CropRect,
+  imgWidth: number,
+  imgHeight: number,
+  targetAspect: number
+): CropRect {
+  const safeImgW = Math.max(1, imgWidth);
+  const safeImgH = Math.max(1, imgHeight);
+  const imgAspect = safeImgW / safeImgH;
+  const safeTarget = Math.max(0.05, targetAspect);
+
+  const prevW = Math.max(0.05, prevRect.right - prevRect.left);
+  const prevH = Math.max(0.05, prevRect.bottom - prevRect.top);
+  const cx = (prevRect.left + prevRect.right) / 2;
+  const cy = (prevRect.top + prevRect.bottom) / 2;
+
+  // If the user hasn't zoomed in past contain/default, fit the full image centered
+  // inside the newly selected fixed paper canvas (adding black margins where needed).
+  if (prevW >= 0.99 && prevH >= 0.99) {
+    return containCropRectToAspect(safeImgW, safeImgH, safeTarget, 0.5, 0.5);
+  }
+
+  // Otherwise preserve the user's focus point and effective magnification area
+  const normRatio = imgAspect / safeTarget;
+  const currArea = prevW * prevH;
+  let nextW = Math.sqrt(currArea / normRatio);
+  let nextH = nextW * normRatio;
+  if (nextW > 4.0) {
+    nextW = 4.0;
+    nextH = nextW * normRatio;
+  }
+  if (nextW < 0.05) {
+    nextW = 0.05;
+    nextH = nextW * normRatio;
+  }
   return {
     left: cx - nextW / 2,
     top: cy - nextH / 2,

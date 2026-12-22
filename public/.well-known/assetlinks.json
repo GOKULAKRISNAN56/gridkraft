@@ -1,8 +1,0 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "app.netlify.chipper_bubblegum_043509.twa",
-        "sha256_cert_fingerprints": ["A8:96:89:16:E3:9D:0A:5B:C7:78:F6:A0:29:4B:FB:D5:2E:CB:7B:DE:58:1C:0D:A8:11:4D:04:4F:02:C2:8A:FC"]
-      }
-    }]

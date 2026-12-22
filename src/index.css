@@ -307,6 +307,38 @@ input[type='range'].adj-center-slider::-moz-range-thumb {
   box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
 }
 
+/* Pure white circular thumb (no accent ring) matching CanvasTab reference screenshot */
+input[type='range'].canvas-straighten-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+}
+
+input[type='range'].canvas-straighten-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: none;
+  margin-top: -7px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+input[type='range'].canvas-straighten-slider::-moz-range-track {
+  height: 4px;
+  background: transparent;
+}
+
+input[type='range'].canvas-straighten-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
 /* White slider used inside floating blue Compare opacity pill */
 input[type='range'].compare-slider {
   -webkit-appearance: none;

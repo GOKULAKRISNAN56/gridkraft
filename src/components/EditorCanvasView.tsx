@@ -74,10 +74,16 @@ export const EditorCanvasView: React.FC<EditorCanvasViewProps> = ({
   const cropH = Math.max(0.08, canvas.cropRect.bottom - canvas.cropRect.top);
 
   const filterCss = buildFilterCss(adjustments);
+  const isQuarterTurned = canvas.quarterTurns % 2 === 1;
   const totalRotation = canvas.quarterTurns * 90 + canvas.rotationDeg;
   const flipScaleX = canvas.flipHorizontal ? -1 : 1;
+  const innerSheetW = Math.max(1, sheetW - 2 * borderPxX);
+  const innerSheetH = Math.max(1, sheetH - 2 * borderPxY);
+  const photoW = (1 / cropW) * innerSheetW;
+  const photoH = (1 / cropH) * innerSheetH;
+  const photoAspect = photoW / Math.max(1, photoH);
   const fineRad = (Math.abs(canvas.rotationDeg) * Math.PI) / 180;
-  const straightenScale = Math.cos(fineRad) + Math.sin(fineRad) * Math.max(aspect, 1 / aspect);
+  const straightenScale = Math.cos(fineRad) + Math.sin(fineRad) * Math.max(photoAspect, 1 / photoAspect);
 
   return (
     <div
@@ -108,12 +114,11 @@ export const EditorCanvasView: React.FC<EditorCanvasViewProps> = ({
         <div
           style={{
             position: 'absolute',
-            left: `${(-canvas.cropRect.left / cropW) * 100}%`,
-            top: `${(-canvas.cropRect.top / cropH) * 100}%`,
-            width: `${(1 / cropW) * 100}%`,
-            height: `${(1 / cropH) * 100}%`,
-            transform: `scaleX(${flipScaleX}) rotate(${totalRotation}deg) scale(${straightenScale.toFixed(4)})`,
-            transformOrigin: 'center center'
+            left: (-canvas.cropRect.left / cropW) * innerSheetW,
+            top: (-canvas.cropRect.top / cropH) * innerSheetH,
+            width: photoW,
+            height: photoH,
+            overflow: 'hidden'
           }}
         >
           <img
@@ -121,11 +126,16 @@ export const EditorCanvasView: React.FC<EditorCanvasViewProps> = ({
             alt={project.title}
             draggable={false}
             style={{
-              width: '100%',
-              height: '100%',
+              position: 'absolute',
+              left: '50%',
+              top: '50%',
+              width: isQuarterTurned ? photoH : photoW,
+              height: isQuarterTurned ? photoW : photoH,
               objectFit: 'cover',
               filter: filterCss,
-              display: 'block'
+              display: 'block',
+              transform: `translate(-50%, -50%) scaleX(${flipScaleX}) rotate(${totalRotation}deg) scale(${straightenScale.toFixed(4)})`,
+              transformOrigin: 'center center'
             }}
           />
         </div>

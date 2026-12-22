@@ -23,11 +23,24 @@ export const ColorIdentifierModal: React.FC<ColorIdentifierModalProps> = ({
 }) => {
   const imageWrapRef = useRef<HTMLDivElement>(null);
   const samplerCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [wrapSize, setWrapSize] = useState({ w: 300, h: 420 });
   const [samplePos, setSamplePos] = useState({ x: 0.5, y: 0.45 });
   const [sampledRgb, setSampledRgb] = useState<RgbColor>({ r: 220, g: 176, b: 149 });
   const [paletteId, setPaletteId] = useState<string>(PIGMENT_PALETTES[0].id);
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const draggingRef = useRef(false);
+
+  // Track exact rendered preview box size so quarter-turn & straighten transforms match pixel sampling
+  useEffect(() => {
+    const el = imageWrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0].contentRect;
+      setWrapSize({ w: Math.max(1, r.width), h: Math.max(1, r.height) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Render cropped & filtered image to an offscreen canvas buffer once for exact pixel sampling
   useEffect(() => {
@@ -135,9 +148,17 @@ export const ColorIdentifierModal: React.FC<ColorIdentifierModalProps> = ({
   };
 
   const { canvas: c, adjustments } = project;
-  const cropW = Math.max(0.08, c.cropRect.right - c.cropRect.left);
-  const cropH = Math.max(0.08, c.cropRect.bottom - c.cropRect.top);
+  const cropW = Math.max(0.05, c.cropRect.right - c.cropRect.left);
+  const cropH = Math.max(0.05, c.cropRect.bottom - c.cropRect.top);
   const aspect = c.widthMm / c.heightMm;
+  const isQuarterTurned = c.quarterTurns % 2 === 1;
+  const photoW = wrapSize.w / cropW;
+  const photoH = wrapSize.h / cropH;
+  const photoLeft = (-c.cropRect.left / cropW) * wrapSize.w;
+  const photoTop = (-c.cropRect.top / cropH) * wrapSize.h;
+  const photoAspect = photoW / Math.max(1, photoH);
+  const fineRad = (Math.abs(c.rotationDeg) * Math.PI) / 180;
+  const straightenScale = Math.cos(fineRad) + Math.sin(fineRad) * Math.max(photoAspect, 1 / photoAspect);
 
   return (
     <div
@@ -208,16 +229,15 @@ export const ColorIdentifierModal: React.FC<ColorIdentifierModalProps> = ({
             background: '#000000'
           }}
         >
-          {/* Image */}
+          {/* Image — matches offscreen pixel sampler identically (quarter-turn, flip, straighten) */}
           <div
             style={{
               position: 'absolute',
-              left: `${(-c.cropRect.left / cropW) * 100}%`,
-              top: `${(-c.cropRect.top / cropH) * 100}%`,
-              width: `${(1 / cropW) * 100}%`,
-              height: `${(1 / cropH) * 100}%`,
-              transform: `scaleX(${c.flipHorizontal ? -1 : 1}) rotate(${c.quarterTurns * 90 + c.rotationDeg}deg)`,
-              transformOrigin: 'center center'
+              left: photoLeft,
+              top: photoTop,
+              width: photoW,
+              height: photoH,
+              overflow: 'hidden'
             }}
           >
             <img
@@ -225,11 +245,16 @@ export const ColorIdentifierModal: React.FC<ColorIdentifierModalProps> = ({
               alt={project.title}
               draggable={false}
               style={{
-                width: '100%',
-                height: '100%',
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                width: isQuarterTurned ? photoH : photoW,
+                height: isQuarterTurned ? photoW : photoH,
                 objectFit: 'cover',
                 filter: buildFilterCss(adjustments),
-                display: 'block'
+                display: 'block',
+                transform: `translate(-50%, -50%) scaleX(${c.flipHorizontal ? -1 : 1}) rotate(${c.quarterTurns * 90 + c.rotationDeg}deg) scale(${straightenScale.toFixed(4)})`,
+                transformOrigin: 'center center'
               }}
             />
           </div>

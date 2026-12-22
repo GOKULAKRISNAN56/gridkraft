@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { toMm, fromMm, clampBorderMm } from '../src/utils/units.ts';
-import { fitCropRectToAspect, containCropRectToAspect, zoomCropRect, panCropRect, resizeCropRectLocked } from '../src/utils/cropMath.ts';
+import { fitCropRectToAspect, containCropRectToAspect, zoomCropRect, zoomCropRectAtPoint, adaptCropRectToAspect, panCropRect, resizeCropRectLocked } from '../src/utils/cropMath.ts';
 import { computeGridGeometry, formatCellLabel, formatColEdgeLabel, formatRowEdgeLabel, rowIndexToLetters } from '../src/utils/gridMath.ts';
 import { rgbToHex, hexToRgb, rgbToHsl, rgbToHsv, hsvToRgb, rgbToLab, deltaE2000, deltaEToMatchPercent } from '../src/utils/colorMath.ts';
+import { buildSingleImagePdfBlob } from '../src/utils/exportPdf.ts';
 
 // 1. Unit conversions
 assert.equal(toMm(5, 'cm'), 50);
@@ -82,5 +83,34 @@ const zoomedIn = zoomCropRect(a4Crop, 2.0);
 assert.ok((zoomedIn.right - zoomedIn.left) < (a4Crop.right - a4Crop.left), 'Expected tighter window when zooming in');
 const panned = panCropRect(zoomedOut, 0.1, -0.1);
 assert.ok(panned.left < zoomedOut.left && panned.top > zoomedOut.top, 'Expected panCropRect to shift window opposite to drag');
+
+// 6. Fixed paper canvas: anchored zoom, adapt on paper size change & out-of-bounds resize
+const anchored = zoomCropRectAtPoint(containA4, 2.0, 0.25, 0.25);
+const origAnchorX = containA4.left + 0.25 * (containA4.right - containA4.left);
+const newAnchorX = anchored.left + 0.25 * (anchored.right - anchored.left);
+assert.ok(Math.abs(origAnchorX - newAnchorX) < 1e-6, 'Expected anchored zoom to preserve point under pointer');
+
+const adaptedA4 = adaptCropRectToAspect({ left: 0, top: 0, right: 1, bottom: 1 }, 736, 1308, 210 / 297);
+assert.ok(adaptedA4.left < 0 && adaptedA4.right > 1, 'Expected Default -> A4 to contain photo with black side margins');
+
+const adaptedZoomed = adaptCropRectToAspect({ left: 0.2, top: 0.2, right: 0.6, bottom: 0.6 }, 736, 1308, 297 / 420);
+const adaptedCx = (adaptedZoomed.left + adaptedZoomed.right) / 2;
+const adaptedCy = (adaptedZoomed.top + adaptedZoomed.bottom) / 2;
+assert.ok(Math.abs(adaptedCx - 0.4) < 1e-4 && Math.abs(adaptedCy - 0.4) < 1e-4, 'Expected zoomed paper change to preserve center');
+
+const expandedOut = resizeCropRectLocked(containA4, 'e', 0.2, 0, 736, 1308, 210 / 297, 0.05, true);
+assert.ok((expandedOut.right - expandedOut.left) > (containA4.right - containA4.left), 'Expected outward handle drag to expand out-of-bounds margin');
+
+// 7. Offline single-page PDF generator check (exact A4 MediaBox + valid xref offsets)
+const fakeJpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+const pdfBlob = buildSingleImagePdfBlob(fakeJpeg, 1, 1, 210, 297);
+assert.equal(pdfBlob.type, 'application/pdf');
+const pdfText = new TextDecoder('latin1').decode(new Uint8Array(await pdfBlob.arrayBuffer()));
+assert.ok(pdfText.startsWith('%PDF-1.4\n'), 'Expected PDF 1.4 header');
+assert.ok(pdfText.includes('/MediaBox [0 0 595.28 841.89]'), 'Expected exact A4 MediaBox in points');
+assert.ok(pdfText.includes('%%EOF'), 'Expected PDF EOF trailer');
+const startXrefMatch = pdfText.match(/startxref\n(\d+)\n%%EOF/);
+assert.ok(startXrefMatch, 'Expected startxref byte offset');
+assert.equal(pdfText.slice(Number(startXrefMatch[1]), Number(startXrefMatch[1]) + 4), 'xref', 'Expected xref table at exact byte offset');
 
 console.log('ALL MATH TESTS PASSED');

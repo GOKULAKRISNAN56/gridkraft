@@ -3,6 +3,7 @@ import { Download, Printer, RefreshCw, Share2 } from 'lucide-react';
 import { Project } from '../types/project';
 import { AppTheme } from '../data/themes';
 import { renderProjectToDataUrl } from '../utils/exportImage';
+import { buildSingleImagePdfBlob } from '../utils/exportPdf';
 import { EditorCanvasView } from './EditorCanvasView';
 import { NumericField } from './NumericField';
 
@@ -92,27 +93,72 @@ export const ExportTab: React.FC<ExportTabProps> = ({
   };
 
   const openPrintWindow = (dataUrl: string) => {
+    const { widthMm, heightMm } = project.canvas;
+    const html = `<!doctype html><html><head><title>${getCleanFilename('.pdf')}</title><style>@page{size:${widthMm}mm ${heightMm}mm;margin:0;}body{margin:0;display:flex;align-items:center;justify-content:center;background:#fff;}img{width:100vw;height:100vh;object-fit:contain;}</style></head><body><img src="${dataUrl}" onload="window.print()" /></body></html>`;
+
     const win = window.open('', '_blank');
-    if (!win) {
-      flash('Pop-up blocked — allow pop-ups to print/save PDF');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
       return;
     }
-    const { widthMm, heightMm } = project.canvas;
-    win.document.write(
-      `<html><head><title>${getCleanFilename('.pdf')}</title><style>@page{size:${widthMm}mm ${heightMm}mm;margin:0;}body{margin:0;display:flex;align-items:center;justify-content:center;background:#fff;}img{width:100vw;height:100vh;object-fit:contain;}</style></head><body><img src="${dataUrl}" onload="window.print()" /></body></html>`
-    );
-    win.document.close();
+
+    // Fallback for popup-blocked browsers & Android Capacitor WebView: print via hidden iframe
+    try {
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow?.document;
+      if (!doc || !iframe.contentWindow) {
+        iframe.remove();
+        flash('Print unavailable here — download .pdf instead');
+        return;
+      }
+      iframe.onload = () => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch {
+          flash('Print unavailable here — download .pdf instead');
+        }
+        window.setTimeout(() => iframe.remove(), 4000);
+      };
+      doc.open();
+      doc.write(html);
+      doc.close();
+    } catch {
+      flash('Print unavailable here — download .pdf instead');
+    }
   };
 
   const handleDownload = async () => {
     setBusy(true);
     try {
-      const mime = format === '.jpg' ? 'image/jpeg' : 'image/png';
-      const dataUrl = await renderProjectToDataUrl(project, mime, 2200, resW, resH);
       if (format === '.pdf') {
-        openPrintWindow(dataUrl);
+        const jpegUrl = await renderProjectToDataUrl(project, 'image/jpeg', 2200, resW, resH);
+        const pdfBlob = buildSingleImagePdfBlob(
+          jpegUrl,
+          resW,
+          resH,
+          project.canvas.widthMm,
+          project.canvas.heightMm
+        );
+        const blobUrl = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = getCleanFilename('.pdf');
+        a.click();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+        flash(`Saved ${getCleanFilename('.pdf')}`);
         return;
       }
+      const mime = format === '.jpg' ? 'image/jpeg' : 'image/png';
+      const dataUrl = await renderProjectToDataUrl(project, mime, 2200, resW, resH);
       const a = document.createElement('a');
       a.href = dataUrl;
       a.download = getCleanFilename(format);
@@ -140,21 +186,38 @@ export const ExportTab: React.FC<ExportTabProps> = ({
   const handleShare = async () => {
     setBusy(true);
     try {
-      const mime = format === '.jpg' ? 'image/jpeg' : 'image/png';
-      const dataUrl = await renderProjectToDataUrl(project, mime, 2200, resW, resH);
-      const res = await fetch(dataUrl);
-      const blob = await res.blob();
-      const file = new File([blob], getCleanFilename(format === '.pdf' ? '.png' : format), {
-        type: mime
-      });
+      let file: File;
+      let downloadFallbackUrl: string;
+      if (format === '.pdf') {
+        const jpegUrl = await renderProjectToDataUrl(project, 'image/jpeg', 2200, resW, resH);
+        const pdfBlob = buildSingleImagePdfBlob(
+          jpegUrl,
+          resW,
+          resH,
+          project.canvas.widthMm,
+          project.canvas.heightMm
+        );
+        file = new File([pdfBlob], getCleanFilename('.pdf'), { type: 'application/pdf' });
+        downloadFallbackUrl = URL.createObjectURL(pdfBlob);
+      } else {
+        const mime = format === '.jpg' ? 'image/jpeg' : 'image/png';
+        const dataUrl = await renderProjectToDataUrl(project, mime, 2200, resW, resH);
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        file = new File([blob], getCleanFilename(format), { type: mime });
+        downloadFallbackUrl = dataUrl;
+      }
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: project.title });
       } else {
         const a = document.createElement('a');
-        a.href = dataUrl;
+        a.href = downloadFallbackUrl;
         a.download = file.name;
         a.click();
         flash('Share unavailable — downloaded instead');
+      }
+      if (downloadFallbackUrl.startsWith('blob:')) {
+        window.setTimeout(() => URL.revokeObjectURL(downloadFallbackUrl), 2500);
       }
     } catch {
       // User cancelled share dialog
