@@ -1,14 +1,10 @@
 import React, { useRef, useState } from 'react';
+import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { CanvasState, CropRect, PhysicalUnit, Project } from '../types/project';
 import { INCH_PRESETS, ISO_PRESETS } from '../data/paperPresets';
 import { AppTheme } from '../data/themes';
 import { clampBorderMm, fromMm, toMm } from '../utils/units';
-import {
-  fitCropRectToAspect,
-  panCropRect,
-  resizeCropRectLocked,
-  zoomCropRect
-} from '../utils/cropMath';
+import { fitCropRectToAspect, resizeCropRectLocked } from '../utils/cropMath';
 import { buildFilterCss } from '../utils/filterCss';
 import { hexToRgb } from '../utils/colorMath';
 import { GridOverlaySvg } from './GridOverlaySvg';
@@ -66,23 +62,35 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const [customUnitOpen, setCustomUnitOpen] = useState(false);
   const [rotatingActive, setRotatingActive] = useState(false);
 
+  // Unified synchronized viewport Zoom & Pan (moves reference image, grid, border & handles TOGETHER)
+  const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
   const dragRef = useRef<{
     handle: HandleType;
     startX: number;
     startY: number;
     startRect: CropRect;
+    startViewX: number;
+    startViewY: number;
     boxW: number;
     boxH: number;
   } | null>(null);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const pinchRef = useRef<{ dist: number; startRect: CropRect } | null>(null);
+  const pinchRef = useRef<{
+    dist: number;
+    midX: number;
+    midY: number;
+    startView: { scale: number; x: number; y: number };
+  } | null>(null);
 
   React.useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
-      setStageSize({ w: Math.max(200, r.width - 28), h: Math.max(220, r.height - 24) });
+      setStageSize({ w: Math.max(200, r.width - 28), h: Math.max(220, r.height - 28) });
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -95,13 +103,17 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const effImgH = isQuarterTurned ? rawImgW : rawImgH;
   const canvasAspect = canvas.widthMm / Math.max(1, canvas.heightMm);
 
-  // Fit the active Canvas / Grid frame centered inside the stage (matches reference screenshot!)
+  // Fit the complete Canvas (A4/A3/etc.) centered inside the stage preserving exact aspect ratio
   let sheetW = stageSize.w;
   let sheetH = sheetW / canvasAspect;
   if (sheetH > stageSize.h) {
     sheetH = stageSize.h;
     sheetW = sheetH * canvasAspect;
   }
+
+  // Scaled sheet dimensions (true-vector zoom keeps grid lines & labels crisp at every zoom level!)
+  const scaledW = sheetW * view.scale;
+  const scaledH = sheetH * view.scale;
 
   // Border calculations for inner grid area
   const borderMm = clampBorderMm(
@@ -117,18 +129,51 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
   const cropW = Math.max(0.05, crop.right - crop.left);
   const cropH = Math.max(0.05, crop.bottom - crop.top);
 
-  const borderPxX = (borderMm / canvas.widthMm) * sheetW;
-  const borderPxY = (borderMm / canvas.heightMm) * sheetH;
+  const borderPxX = (borderMm / canvas.widthMm) * scaledW;
+  const borderPxY = (borderMm / canvas.heightMm) * scaledH;
 
   const borderRgb = hexToRgb(canvas.borderColorHex ?? '#ffffff');
   const borderAlpha = canvas.borderOpacity ?? 0;
   const borderBg = `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, ${borderAlpha})`;
 
-  // Start dragging one of the 8 resize handles OR 1-finger pan / 2-finger pinch inside the grid
+  // Zoom image + grid together strictly towards pointer / touch midpoint
+  const zoomAtPoint = (
+    baseView: { scale: number; x: number; y: number },
+    rawNextScale: number,
+    clientX: number,
+    clientY: number
+  ) => {
+    const el = stageRef.current;
+    const nextScale = Math.max(0.5, Math.min(12, rawNextScale));
+    if (!el) return { ...baseView, scale: nextScale };
+    const rect = el.getBoundingClientRect();
+    const rx = clientX - (rect.left + rect.width / 2);
+    const ry = clientY - (rect.top + rect.height / 2);
+    const ratio = nextScale / Math.max(0.01, baseView.scale);
+    return {
+      scale: nextScale,
+      x: rx - (rx - baseView.x) * ratio,
+      y: ry - (ry - baseView.y) * ratio
+    };
+  };
+
+  const resetView = () => setView({ scale: 1, x: 0, y: 0 });
+
+  const zoomByFactorAtCenter = (factor: number) => {
+    const el = stageRef.current;
+    if (!el) {
+      setView((v) => ({ ...v, scale: Math.max(0.5, Math.min(12, v.scale * factor)) }));
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    setView((v) => zoomAtPoint(v, v.scale * factor, rect.left + rect.width / 2, rect.top + rect.height / 2));
+  };
+
+  // Start either: 1-finger/mouse pan (image + grid together), 2-finger pinch zoom, or 8-handle crop resize
   const startHandleDrag = (handle: HandleType) => (e: React.PointerEvent) => {
     e.stopPropagation();
     setOpenPopup('none');
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 
     if (handle === 'move') {
       pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -136,7 +181,9 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
         const pts = Array.from(pointersRef.current.values());
         pinchRef.current = {
           dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y),
-          startRect: { ...canvas.cropRect }
+          midX: (pts[0].x + pts[1].x) / 2,
+          midY: (pts[0].y + pts[1].y) / 2,
+          startView: { ...viewRef.current }
         };
         dragRef.current = null;
         return;
@@ -148,8 +195,10 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
       startX: e.clientX,
       startY: e.clientY,
       startRect: { ...canvas.cropRect },
-      boxW: Math.max(1, sheetW - 2 * borderPxX),
-      boxH: Math.max(1, sheetH - 2 * borderPxY)
+      startViewX: viewRef.current.x,
+      startViewY: viewRef.current.y,
+      boxW: Math.max(1, scaledW - 2 * borderPxX),
+      boxH: Math.max(1, scaledH - 2 * borderPxY)
     };
   };
 
@@ -159,24 +208,36 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
       if (pointersRef.current.size === 2 && pinchRef.current) {
         const pts = Array.from(pointersRef.current.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        const factor = dist / Math.max(1, pinchRef.current.dist);
-        onUpdateCanvas({ cropRect: zoomCropRect(pinchRef.current.startRect, factor) });
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        const p = pinchRef.current;
+        const factor = dist / Math.max(1, p.dist);
+        const zoomed = zoomAtPoint(p.startView, p.startView.scale * factor, p.midX, p.midY);
+        setView({
+          scale: zoomed.scale,
+          x: zoomed.x + (midX - p.midX),
+          y: zoomed.y + (midY - p.midY)
+        });
         return;
       }
     }
 
     const d = dragRef.current;
     if (!d) return;
-    const dx = (e.clientX - d.startX) / d.boxW;
-    const dy = (e.clientY - d.startY) / d.boxH;
 
     if (d.handle === 'move') {
-      // Smoothly move/pan the photo inside the fixed grid frame (works zoomed IN or zoomed OUT!)
-      onUpdateCanvas({ cropRect: panCropRect(d.startRect, dx, dy) });
+      // Pan the reference image AND grid overlay TOGETHER in lockstep
+      setView((v) => ({
+        ...v,
+        x: d.startViewX + (e.clientX - d.startX),
+        y: d.startViewY + (e.clientY - d.startY)
+      }));
       return;
     }
 
-    // Handle drag: scale/crop the frame (allows dragging OUT past photo edges to zoom out with margins!)
+    // Handle drag: adjust crop frame inside the image (preserves A4/A3 aspect ratio!)
+    const dx = (e.clientX - d.startX) / d.boxW;
+    const dy = (e.clientY - d.startY) / d.boxH;
     if (canvas.preset === 'FreeSize') {
       const next: CropRect = { ...d.startRect };
       const minSpan = 0.15;
@@ -216,15 +277,19 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
     if (pointersRef.current.size === 0) dragRef.current = null;
   };
 
+  // Mouse-wheel zoom centered on exact pointer cursor position
   const handleWheel = (e: React.WheelEvent) => {
-    const factor = e.deltaY < 0 ? 1.1 : 0.91;
-    onUpdateCanvas({ cropRect: zoomCropRect(canvas.cropRect, factor) });
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    setView((v) => zoomAtPoint(v, v.scale * factor, e.clientX, e.clientY));
   };
 
-  const handleFillIn = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const targetAspect = canvas.widthMm / Math.max(1, canvas.heightMm);
-    onUpdateCanvas({ cropRect: fitCropRectToAspect(effImgW, effImgH, targetAspect) });
+  // Double-tap toggles between 1x Fit and 2.5x zoom at tapped spot
+  const handleStageDoubleClick = (e: React.MouseEvent) => {
+    if (Math.abs(view.scale - 1) > 0.05 || Math.abs(view.x) > 4 || Math.abs(view.y) > 4) {
+      resetView();
+    } else {
+      setView((v) => zoomAtPoint(v, 2.5, e.clientX, e.clientY));
+    }
   };
 
   const activeCanvasUnit: PhysicalUnit = canvas.canvasUnit ?? 'cm';
@@ -236,6 +301,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
     const cy = (canvas.cropRect.top + canvas.cropRect.bottom) / 2;
     const nextCrop = fitCropRectToAspect(effImgW, effImgH, w / Math.max(1, h), cx, cy);
     onUpdateCanvas({ preset: id, widthMm: w, heightMm: h, canvasUnit: unit, cropRect: nextCrop });
+    resetView();
   };
 
   const selectDefaultPreset = () => {
@@ -247,6 +313,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
       orientation: effImgH >= effImgW ? 'portrait' : 'landscape',
       cropRect: { left: 0, top: 0, right: 1, bottom: 1 }
     });
+    resetView();
   };
 
   const selectFreeSizePreset = () => {
@@ -318,7 +385,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
         onPointerMove={onHandleMove}
         onPointerUp={endHandleDrag}
         onPointerCancel={endHandleDrag}
-        onDoubleClick={handleFillIn}
+        onDoubleClick={handleStageDoubleClick}
         onWheel={handleWheel}
         onClick={() => {
           setOpenPopup('none');
@@ -328,26 +395,139 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
           background: '#080F1C',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '10px 0',
+          padding: '14px 0',
           touchAction: 'none',
-          cursor: 'grab'
+          cursor: view.scale > 1.01 ? 'grab' : 'default'
         }}
       >
-        {/* Fixed Canvas / Grid Frame centered on stage:
-            - Layer 1: #000000 matte inside frame (shows behind zoomed-out margins)
-            - Layer 2: Unclipped photo extending across the full stage when zoomed in
-            - Layer 3: 4-panel semi-transparent dark scrim outside the crop box
-            - Layer 4: Crisp grid overlay + border + 8 white handles */}
+        {/* Synchronized Zoom & Reset View Navigation Bar (top-right) */}
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            top: 10,
+            right: 10,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            padding: '3px 5px',
+            borderRadius: 18,
+            background: 'rgba(17, 28, 46, 0.92)',
+            border: '1px solid #263449',
+            boxShadow: '0 4px 14px rgba(0,0,0,0.38)',
+            zIndex: 25
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => zoomByFactorAtCenter(1 / 1.25)}
+            aria-label="Zoom out"
+            title="Zoom out"
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: '50%',
+              border: 'none',
+              background: 'transparent',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer'
+            }}
+          >
+            <Minus size={14} />
+          </button>
+
+          <button
+            type="button"
+            onClick={resetView}
+            title="Reset zoom to 100%"
+            aria-label="Current zoom percentage — tap to reset view"
+            style={{
+              minWidth: 42,
+              height: 24,
+              borderRadius: 6,
+              border: 'none',
+              background: 'transparent',
+              color: '#AAB5C5',
+              fontSize: 11.5,
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
+              cursor: 'pointer',
+              padding: '0 2px'
+            }}
+          >
+            {Math.round(view.scale * 100)}%
+          </button>
+
+          <button
+            type="button"
+            onClick={() => zoomByFactorAtCenter(1.25)}
+            aria-label="Zoom in"
+            title="Zoom in"
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: '50%',
+              border: 'none',
+              background: 'transparent',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer'
+            }}
+          >
+            <Plus size={14} />
+          </button>
+
+          <div style={{ width: 1, height: 16, background: '#263449', margin: '0 2px' }} />
+
+          <button
+            type="button"
+            onClick={resetView}
+            aria-label="Reset View"
+            title="Reset View"
+            style={{
+              height: 26,
+              padding: '0 8px',
+              borderRadius: 13,
+              border: 'none',
+              background:
+                Math.abs(view.scale - 1) > 0.02 || Math.abs(view.x) > 2 || Math.abs(view.y) > 2
+                  ? '#2583F5'
+                  : 'transparent',
+              color: '#FFFFFF',
+              fontSize: 11,
+              fontWeight: 600,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              cursor: 'pointer'
+            }}
+          >
+            <RotateCcw size={12} />
+            <span>Reset View</span>
+          </button>
+        </div>
+
+        {/* Single Unified Zoom & Pan Container: moves image, grid, border & handles TOGETHER in lockstep */}
         <div
           style={{
             position: 'relative',
-            width: sheetW,
-            height: sheetH,
+            width: scaledW,
+            height: scaledH,
+            flexShrink: 0,
             userSelect: 'none',
             boxSizing: 'border-box',
             borderStyle: borderMm > 0 ? 'solid' : 'none',
             borderWidth: `${borderPxY}px ${borderPxX}px`,
             borderColor: borderBg,
+            transform: `translate(${view.x}px, ${view.y}px)`,
+            willChange: 'transform',
             boxShadow: '0 6px 24px rgba(0, 0, 0, 0.55)'
           }}
         >
@@ -362,7 +542,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
             }}
           />
 
-          {/* Layer 2: Full unclipped photo layer — bleeds smoothly outside crop box when zoomed in! */}
+          {/* Layer 2: Full unclipped photo layer — bleeds smoothly outside crop box when cropped/framed */}
           <div
             style={{
               position: 'absolute',
@@ -391,12 +571,12 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
           </div>
 
           {/* Layer 3: 4-panel dimmed scrim outside crop frame (keeps inside bright & crisp!) */}
-          <div style={{ position: 'absolute', left: -2000, right: -2000, top: -2000, height: 2000 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', left: -2000, right: -2000, bottom: -2000, height: 2000 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', left: -2000, top: -borderPxY, bottom: -borderPxY, width: 2000 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', right: -2000, top: -borderPxY, bottom: -borderPxY, width: 2000 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -9999, right: -9999, top: -9999, height: 9999 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -9999, right: -9999, bottom: -9999, height: 9999 - borderPxY, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', left: -9999, top: -borderPxY, bottom: -borderPxY, width: 9999 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', right: -9999, top: -borderPxY, bottom: -borderPxY, width: 9999 - borderPxX, background: 'rgba(18, 22, 30, 0.58)', zIndex: 3, pointerEvents: 'none' }} />
 
-          {/* Layer 4: Full live Grid Overlay clipped cleanly to the crop box */}
+          {/* Layer 4: True-vector Grid Overlay locked directly to the scaled photo & canvas */}
           <div
             style={{
               position: 'relative',
@@ -412,6 +592,7 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
                 innerWidthMm={innerWidthMm}
                 innerHeightMm={innerHeightMm}
                 grid={grid}
+                zoomScale={view.scale}
               />
             ) : (
               <svg
