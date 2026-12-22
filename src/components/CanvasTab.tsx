@@ -1,11 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
 import { CanvasState, CropRect, PhysicalUnit, Project } from '../types/project';
 import { INCH_PRESETS, ISO_PRESETS } from '../data/paperPresets';
 import { AppTheme } from '../data/themes';
 import { clampBorderMm, fromMm, toMm } from '../utils/units';
 import {
-  containCropRectToAspect,
   fitCropRectToAspect,
   panCropRect,
   resizeCropRectLocked,
@@ -16,6 +14,7 @@ import { hexToRgb } from '../utils/colorMath';
 import { GridOverlaySvg } from './GridOverlaySvg';
 import { ColorPickerPopup } from './ColorPickerPopup';
 import { NumericField } from './NumericField';
+import { FitFillControls } from './FitFillControls';
 
 interface CanvasTabProps {
   project: Project;
@@ -223,12 +222,6 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
     onUpdateCanvas({ cropRect: zoomCropRect(canvas.cropRect, factor) });
   };
 
-  const handleFitOut = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const targetAspect = canvas.widthMm / Math.max(1, canvas.heightMm);
-    onUpdateCanvas({ cropRect: containCropRectToAspect(effImgW, effImgH, targetAspect) });
-  };
-
   const handleFillIn = (e: React.MouseEvent) => {
     e.stopPropagation();
     const targetAspect = canvas.widthMm / Math.max(1, canvas.heightMm);
@@ -335,65 +328,11 @@ export const CanvasTab: React.FC<CanvasTabProps> = ({
         }}
       >
         {/* Top-right Quick Fit pills: Zoom Out to Fit (Fit) & Zoom In to Fit (Fill) */}
-        <div
-          onPointerDown={(e) => e.stopPropagation()}
-          style={{
-            position: 'absolute',
-            top: 10,
-            right: 10,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            zIndex: 25
-          }}
-        >
-          <button
-            type="button"
-            onClick={handleFitOut}
-            title="Zoom out to fit full image inside grid"
-            aria-label="Zoom out to fit"
-            style={{
-              height: 30,
-              padding: '0 9px',
-              borderRadius: 15,
-              border: '1px solid #263449',
-              background: 'rgba(17, 28, 46, 0.92)',
-              color: '#FFFFFF',
-              fontSize: 11.5,
-              fontWeight: 500,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              cursor: 'pointer'
-            }}
-          >
-            <Minimize2 size={13} color="#2583F5" />
-            <span>Fit</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleFillIn}
-            title="Zoom in to fill grid edge-to-edge"
-            aria-label="Zoom in to fill"
-            style={{
-              height: 30,
-              padding: '0 9px',
-              borderRadius: 15,
-              border: '1px solid #263449',
-              background: 'rgba(17, 28, 46, 0.92)',
-              color: '#FFFFFF',
-              fontSize: 11.5,
-              fontWeight: 500,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              cursor: 'pointer'
-            }}
-          >
-            <Maximize2 size={13} color="#2583F5" />
-            <span>Fill</span>
-          </button>
-        </div>
+        <FitFillControls
+          project={project}
+          onUpdateCanvas={onUpdateCanvas}
+          style={{ position: 'absolute', top: 10, right: 10 }}
+        />
 
         {/* Fixed Canvas / Grid Frame with 8 white handles, black zoom-out margins & pinch/pan image */}
         <div

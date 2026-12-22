@@ -1,14 +1,16 @@
 import React, { useRef, useState } from 'react';
 import { Check, Contrast, Droplets, LucideIcon, Palette, RotateCcw, Sun } from 'lucide-react';
-import { AdjustmentsState, DEFAULT_ADJUSTMENTS, Project } from '../types/project';
+import { AdjustmentsState, CanvasState, DEFAULT_ADJUSTMENTS, Project } from '../types/project';
 import { AppTheme } from '../data/themes';
 import { EditorCanvasView } from './EditorCanvasView';
 import { StickyEdgeLabels } from './StickyEdgeLabels';
+import { FitFillControls } from './FitFillControls';
 
 interface AdjustmentsTabProps {
   project: Project;
   theme: AppTheme;
   onUpdateAdjustments: (patch: Partial<AdjustmentsState>) => void;
+  onUpdateCanvas: (patch: Partial<CanvasState>) => void;
 }
 
 const DarkCheckbox: React.FC<{
@@ -146,7 +148,8 @@ const CenterZeroSlider: React.FC<{
 
 export const AdjustmentsTab: React.FC<AdjustmentsTabProps> = ({
   project,
-  onUpdateAdjustments
+  onUpdateAdjustments,
+  onUpdateCanvas
 }) => {
   const { adjustments, canvas } = project;
   const stageRef = useRef<HTMLDivElement>(null);
@@ -196,7 +199,7 @@ export const AdjustmentsTab: React.FC<AdjustmentsTabProps> = ({
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const nextScale = Math.max(
-        1,
+        0.4,
         Math.min(8, pinchStartRef.current.scale * (dist / Math.max(1, pinchStartRef.current.dist)))
       );
       setView((v) => ({ ...v, scale: nextScale }));
@@ -215,8 +218,8 @@ export const AdjustmentsTab: React.FC<AdjustmentsTabProps> = ({
   const handleWheel = (e: React.WheelEvent) => {
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
     setView((v) => {
-      const nextScale = Math.max(1, Math.min(8, v.scale * factor));
-      if (nextScale === 1) return { scale: 1, x: 0, y: 0 };
+      const nextScale = Math.max(0.4, Math.min(8, v.scale * factor));
+      if (Math.abs(nextScale - 1) < 0.04) return { scale: 1, x: 0, y: 0 };
       return { ...v, scale: nextScale };
     });
   };
@@ -286,6 +289,13 @@ export const AdjustmentsTab: React.FC<AdjustmentsTabProps> = ({
           offsetX={view.x}
           offsetY={view.y}
           verticalAlign="center"
+        />
+
+        <FitFillControls
+          project={project}
+          onUpdateCanvas={onUpdateCanvas}
+          onAfterApply={() => setView({ scale: 1, x: 0, y: 0 })}
+          style={{ position: 'absolute', top: 10, right: 10 }}
         />
       </div>
 

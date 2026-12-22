@@ -391,6 +391,7 @@ export const App: React.FC = () => {
                 project={activeProject}
                 theme={theme}
                 onUpdateAdjustments={handleUpdateAdjustments}
+                onUpdateCanvas={handleUpdateCanvas}
               />
             )}
             {activeTab === 'grid' && (
@@ -398,6 +399,7 @@ export const App: React.FC = () => {
                 project={activeProject}
                 theme={theme}
                 onUpdateGrid={handleUpdateGrid}
+                onUpdateCanvas={handleUpdateCanvas}
                 onOpenColorIdentifier={() => setShowColorPicker(true)}
               />
             )}
@@ -408,6 +410,7 @@ export const App: React.FC = () => {
                 dpiCalibrationFactor={settings.dpiCalibrationFactor}
                 onUpdateViewport={handleUpdateViewport}
                 onUpdateGrid={handleUpdateGrid}
+                onUpdateCanvas={handleUpdateCanvas}
                 onUpdateDrawing={handleUpdateDrawing}
                 onOpenCalibrateRealSize={() => setShowCalibrate(true)}
                 onOpenCompare={() => setShowCompare(true)}
@@ -418,6 +421,7 @@ export const App: React.FC = () => {
               <ExportTab
                 project={activeProject}
                 theme={theme}
+                onUpdateCanvas={handleUpdateCanvas}
               />
             )}
 
@@ -506,6 +510,7 @@ export const App: React.FC = () => {
             project={activeProject}
             theme={theme}
             onUpdateGrid={handleUpdateGrid}
+            onUpdateCanvas={handleUpdateCanvas}
             onClose={() => setShowCompare(false)}
             onFindColour={() => setShowColorPicker(true)}
             onSelectTab={setActiveTab}
@@ -515,6 +520,7 @@ export const App: React.FC = () => {
         {showColorPicker && activeProject && (
           <ColorIdentifierModal
             project={activeProject}
+            onUpdateCanvas={handleUpdateCanvas}
             onClose={() => setShowColorPicker(false)}
           />
         )}

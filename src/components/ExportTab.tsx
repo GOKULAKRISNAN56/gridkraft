@@ -1,21 +1,24 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Download, Printer, RefreshCw, Share2 } from 'lucide-react';
-import { Project } from '../types/project';
+import { CanvasState, Project } from '../types/project';
 import { AppTheme } from '../data/themes';
 import { renderProjectToDataUrl } from '../utils/exportImage';
 import { EditorCanvasView } from './EditorCanvasView';
 import { NumericField } from './NumericField';
+import { FitFillControls } from './FitFillControls';
 
 interface ExportTabProps {
   project: Project;
   theme: AppTheme;
+  onUpdateCanvas: (patch: Partial<CanvasState>) => void;
 }
 
 type ExportFormat = '.png' | '.jpg' | '.pdf';
 const FORMAT_OPTIONS: ExportFormat[] = ['.png', '.jpg', '.pdf'];
 
 export const ExportTab: React.FC<ExportTabProps> = ({
-  project
+  project,
+  onUpdateCanvas
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const [stageSize, setStageSize] = useState({ w: 360, h: 480 });
@@ -182,6 +185,12 @@ export const ExportTab: React.FC<ExportTabProps> = ({
           showBorderFrame={true}
           maxWidth={stageSize.w}
           maxHeight={stageSize.h}
+        />
+
+        <FitFillControls
+          project={project}
+          onUpdateCanvas={onUpdateCanvas}
+          style={{ position: 'absolute', top: 10, right: 10 }}
         />
 
         {statusMsg && (

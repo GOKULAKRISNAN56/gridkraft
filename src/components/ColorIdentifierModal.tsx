@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { Project } from '../types/project';
+import { CanvasState, Project } from '../types/project';
 import { PIGMENT_PALETTES } from '../data/pigments';
+import { FitFillControls } from './FitFillControls';
 import {
   deltaE2000,
   deltaEToMatchPercent,
@@ -14,11 +15,13 @@ import { buildFilterCss } from '../utils/filterCss';
 
 interface ColorIdentifierModalProps {
   project: Project;
+  onUpdateCanvas: (patch: Partial<CanvasState>) => void;
   onClose: () => void;
 }
 
 export const ColorIdentifierModal: React.FC<ColorIdentifierModalProps> = ({
   project,
+  onUpdateCanvas,
   onClose
 }) => {
   const imageWrapRef = useRef<HTMLDivElement>(null);
@@ -144,16 +147,17 @@ export const ColorIdentifierModal: React.FC<ColorIdentifierModalProps> = ({
       className="modal-backdrop"
       style={{ background: '#ffffff', color: '#111111', userSelect: 'none' }}
     >
-      {/* Top Close Button (X) matching Ref Page 7 */}
+      {/* Top Bar: Fit/Fill pills + Close Button (X) */}
       <div
         style={{
           height: 48,
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'flex-end',
+          justifyContent: 'space-between',
           padding: '0 10px'
         }}
       >
+        <FitFillControls project={project} onUpdateCanvas={onUpdateCanvas} />
         <button
           type="button"
           onClick={onClose}
@@ -205,7 +209,7 @@ export const ColorIdentifierModal: React.FC<ColorIdentifierModalProps> = ({
             overflow: 'hidden',
             cursor: 'crosshair',
             touchAction: 'none',
-            background: '#eee'
+            background: '#000000'
           }}
         >
           {/* Image */}

@@ -10,6 +10,7 @@ import {
   Undo2
 } from 'lucide-react';
 import {
+  CanvasState,
   DrawingState,
   DrawingStroke,
   DrawingToolType,
@@ -22,6 +23,7 @@ import { clampBorderMm } from '../utils/units';
 import { EditorCanvasView } from './EditorCanvasView';
 import { ToolsActionBar } from './ToolsActionBar';
 import { StickyEdgeLabels } from './StickyEdgeLabels';
+import { FitFillControls } from './FitFillControls';
 
 interface ToolsTabProps {
   project: Project;
@@ -29,6 +31,7 @@ interface ToolsTabProps {
   dpiCalibrationFactor: number;
   onUpdateViewport: (patch: Partial<ViewportState>) => void;
   onUpdateGrid: (patch: Partial<GridState>) => void;
+  onUpdateCanvas: (patch: Partial<CanvasState>) => void;
   onUpdateDrawing: (drawing: DrawingState) => void;
   onOpenCalibrateRealSize: () => void;
   onOpenCompare: () => void;
@@ -44,6 +47,7 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
   dpiCalibrationFactor,
   onUpdateViewport,
   onUpdateGrid,
+  onUpdateCanvas,
   onUpdateDrawing,
   onOpenCalibrateRealSize,
   onOpenCompare,
@@ -262,7 +266,7 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const nextScale = Math.max(
-        0.5,
+        0.4,
         Math.min(8, pinchStartRef.current.scale * (dist / Math.max(1, pinchStartRef.current.dist)))
       );
       onUpdateViewport({ isRealSize: false, scale: nextScale });
@@ -293,7 +297,7 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
   const handleWheel = (e: React.WheelEvent) => {
     if (viewport.isLocked || drawMode) return;
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    const next = Math.max(0.5, Math.min(8, activeScale * factor));
+    const next = Math.max(0.4, Math.min(8, activeScale * factor));
     onUpdateViewport({ isRealSize: false, scale: next });
   };
 
@@ -395,7 +399,7 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
           </div>
         )}
 
-        {/* Top-right Quick Actions: Draw toggle + 90° Rotate */}
+        {/* Top-right Quick Actions: Fit/Fill + Draw toggle + 90° Rotate */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           style={{
@@ -405,9 +409,20 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            zIndex: 24
+            zIndex: 24,
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end'
           }}
         >
+          {!drawMode && (
+            <FitFillControls
+              project={project}
+              onUpdateCanvas={onUpdateCanvas}
+              onAfterApply={() =>
+                onUpdateViewport({ isRealSize: false, scale: 1, offsetX: 0, offsetY: 0 })
+              }
+            />
+          )}
           <button
             type="button"
             onClick={() => setDrawMode((v) => !v)}
