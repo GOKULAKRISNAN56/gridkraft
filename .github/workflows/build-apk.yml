@@ -88,8 +88,78 @@ jobs:
           with open(bg_xml, "w", encoding="utf-8") as f:
               f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#080F1C</color>\n</resources>\n')
 
-          # Remove default anydpi XML background conflict if present
-          print("GridKraft launcher icons applied.")
+          # Generate native Android launch splash screens matching GridKraft #080F1C theme
+          logo_src = Image.open("public/logo.png").convert("RGBA")
+          bg_color = (8, 15, 28, 255)  # #080F1C
+
+          def make_splash(w, h):
+              canvas = Image.new("RGBA", (w, h), bg_color)
+              target_w = int(min(w, h) * 0.42)
+              ratio = logo_src.height / max(1, logo_src.width)
+              target_h = int(target_w * ratio)
+              resized = logo_src.resize((target_w, target_h), Image.LANCZOS)
+              canvas.alpha_composite(resized, ((w - target_w) // 2, (h - target_h) // 2 - int(h * 0.03)))
+              return canvas.convert("RGB")
+
+          splash_specs = {
+              "drawable": (480, 800),
+              "drawable-port-mdpi": (320, 480),
+              "drawable-port-hdpi": (480, 800),
+              "drawable-port-xhdpi": (720, 1280),
+              "drawable-port-xxhdpi": (960, 1600),
+              "drawable-port-xxxhdpi": (1280, 1920),
+              "drawable-land-mdpi": (480, 320),
+              "drawable-land-hdpi": (800, 480),
+              "drawable-land-xhdpi": (1280, 720),
+              "drawable-land-xxhdpi": (1600, 960),
+              "drawable-land-xxxhdpi": (1920, 1280),
+          }
+
+          for folder, (sw, sh) in splash_specs.items():
+              target = os.path.join(res_root, folder)
+              os.makedirs(target, exist_ok=True)
+              make_splash(sw, sh).save(os.path.join(target, "splash.png"), "PNG")
+
+          # Android 12+ system splash screen matches #080F1C seamlessly
+          base_styles = os.path.join(res_root, "values", "styles.xml")
+          has_splashscreen_theme = False
+          if os.path.exists(base_styles):
+              with open(base_styles, "r", encoding="utf-8") as bf:
+                  has_splashscreen_theme = "Theme.SplashScreen" in bf.read()
+
+          if has_splashscreen_theme:
+              v31_dir = os.path.join(res_root, "values-v31")
+              os.makedirs(v31_dir, exist_ok=True)
+              v31_styles = os.path.join(v31_dir, "styles.xml")
+              with open(v31_styles, "w", encoding="utf-8") as f:
+                  f.write(
+                      '<?xml version="1.0" encoding="utf-8"?>\n'
+                      '<resources>\n'
+                      '    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n'
+                      '        <item name="android:background">@drawable/splash</item>\n'
+                      '        <item name="windowSplashScreenBackground">#080F1C</item>\n'
+                      '        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>\n'
+                      '        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>\n'
+                      '    </style>\n'
+                      '</resources>\n'
+                  )
+          else:
+              v31_dir = os.path.join(res_root, "values-v31")
+              os.makedirs(v31_dir, exist_ok=True)
+              v31_styles = os.path.join(v31_dir, "styles.xml")
+              with open(v31_styles, "w", encoding="utf-8") as f:
+                  f.write(
+                      '<?xml version="1.0" encoding="utf-8"?>\n'
+                      '<resources>\n'
+                      '    <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">\n'
+                      '        <item name="android:background">@drawable/splash</item>\n'
+                      '        <item name="android:windowSplashScreenBackground">#080F1C</item>\n'
+                      '        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>\n'
+                      '    </style>\n'
+                      '</resources>\n'
+                  )
+
+          print("GridKraft launcher icons and splash screens applied.")
           EOF
 
       - name: Build standalone offline APK (Gradle)

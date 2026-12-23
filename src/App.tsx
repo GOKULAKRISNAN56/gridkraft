@@ -37,6 +37,7 @@ import { CompareCameraModal } from './components/CompareCameraModal';
 import { ColorIdentifierModal } from './components/ColorIdentifierModal';
 import { ExportTab } from './components/ExportTab';
 import { CalibrateRealSizeModal } from './components/CalibrateRealSizeModal';
+import { SplashScreen } from './components/SplashScreen';
 
 export const App: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -49,8 +50,15 @@ export const App: React.FC = () => {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showCalibrate, setShowCalibrate] = useState(false);
   const [ready, setReady] = useState(false);
+  const [minSplashDone, setMinSplashDone] = useState(false);
+  const [splashMounted, setSplashMounted] = useState(true);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [toast, setToast] = useState<{ msg: string; kind: 'info' | 'error' } | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMinSplashDone(true), 2950);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const showToast = (msg: string, kind: 'info' | 'error' = 'info') => {
     setToast({ msg, kind });
@@ -349,25 +357,15 @@ export const App: React.FC = () => {
     }));
   };
 
-  if (!ready) {
-    return (
-      <div
-        className="app-outer"
-        style={{ alignItems: 'center', justifyContent: 'center', gap: 12, background: '#080F1C', color: '#AAB5C5' }}
-      >
-        <div className="spinner" />
-        <span style={{ fontSize: 13 }}>Loading GridKraft…</span>
-      </div>
-    );
-  }
-
+  const showSplash = !ready || !minSplashDone;
   const isToolsFullscreen = Boolean(
     activeProject && activeTab === 'tools' && activeProject.viewport.isFullscreen
   );
 
   return (
     <div className="app-outer">
-      <div className="app-shell" style={{ background: theme.backgroundCss }}>
+      {ready && (
+        <div className="app-shell" style={{ background: theme.backgroundCss }}>
         {/* Compact Mobile Top Navigation (hidden only in Tools Fullscreen mode) */}
         {!isToolsFullscreen && (
           <TopNavBar
@@ -567,6 +565,15 @@ export const App: React.FC = () => {
           />
         )}
       </div>
+      )}
+
+      {/* Root-level Launch Splash Overlay — stays mounted smoothly across ready transition */}
+      {splashMounted && (
+        <SplashScreen
+          visible={showSplash}
+          onExited={() => setSplashMounted(false)}
+        />
+      )}
     </div>
   );
 };
