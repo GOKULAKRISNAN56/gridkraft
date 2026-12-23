@@ -60,6 +60,93 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Navigation history stack so Android/browser Back steps back through every visited
+  // module & modal one by one (e.g., Canvas -> Tools -> Back -> Tools -> Canvas -> Home).
+  type NavEntry = { tab: EditorTab; isFullscreen: boolean };
+  const navStackRef = useRef<NavEntry[]>([]);
+  const historyStateRef = useRef({
+    activeProjectId: null as string | null,
+    activeTab: 'canvas' as EditorTab,
+    showAllProjects: false,
+    showSettings: false,
+    showCompare: false,
+    showColorPicker: false,
+    showCalibrate: false
+  });
+  historyStateRef.current = {
+    activeProjectId,
+    activeTab,
+    showAllProjects,
+    showSettings,
+    showCompare,
+    showColorPicker,
+    showCalibrate
+  };
+
+  const pushHistoryMark = (tag: string) => {
+    try {
+      window.history.pushState({ gk: tag }, '');
+    } catch {
+      // ignore
+    }
+  };
+
+  const openModal = (setter: React.Dispatch<React.SetStateAction<boolean>>, tag: string) => {
+    setter(true);
+    pushHistoryMark(tag);
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const s = historyStateRef.current;
+
+      // 1) Close topmost open modal first
+      if (s.showCalibrate) {
+        setShowCalibrate(false);
+        return;
+      }
+      if (s.showColorPicker) {
+        setShowColorPicker(false);
+        return;
+      }
+      if (s.showCompare) {
+        setShowCompare(false);
+        return;
+      }
+      if (s.showSettings) {
+        setShowSettings(false);
+        return;
+      }
+      if (s.showAllProjects) {
+        setShowAllProjects(false);
+        return;
+      }
+
+      // 2) Step back one by one through visited editor modules
+      if (s.activeProjectId) {
+        if (navStackRef.current.length > 1) {
+          navStackRef.current.pop();
+          const prev = navStackRef.current[navStackRef.current.length - 1];
+          setActiveTab(prev.tab);
+          setProjects((list) =>
+            list.map((p) =>
+              p.id === s.activeProjectId
+                ? { ...p, viewport: { ...p.viewport, isFullscreen: prev.tab === 'tools' && prev.isFullscreen } }
+                : p
+            )
+          );
+          return;
+        }
+        // Last editor entry -> return cleanly to Home
+        navStackRef.current = [];
+        setActiveProjectId(null);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const showToast = (msg: string, kind: 'info' | 'error' = 'info') => {
     setToast({ msg, kind });
     window.setTimeout(() => {
@@ -195,6 +282,8 @@ export const App: React.FC = () => {
       );
       const next = [newProj, ...projects];
       persistProjects(next);
+      navStackRef.current = [{ tab: 'canvas', isFullscreen: false }];
+      pushHistoryMark('project');
       setActiveProjectId(newProj.id);
       setActiveTab('canvas');
     } catch (err) {
@@ -271,17 +360,37 @@ export const App: React.FC = () => {
     showToast('Image settings reset');
   };
 
+  // Opening a recent project lands directly in Tools Fullscreen (matching reference flow)
   const handleOpenProject = (id: string) => {
     setProjects((prev) =>
       prev.map((p) =>
-        p.id === id && p.viewport.isFullscreen
-          ? { ...p, viewport: { ...p.viewport, isFullscreen: false } }
+        p.id === id
+          ? { ...p, viewport: { ...p.viewport, isFullscreen: true } }
           : p
       )
     );
+    navStackRef.current = [{ tab: 'tools', isFullscreen: true }];
+    pushHistoryMark('project');
     setActiveProjectId(id);
-    setActiveTab('canvas');
+    setActiveTab('tools');
     setShowAllProjects(false);
+  };
+
+  // Navigate to a module and record it in the Back history stack
+  const handleSelectTab = (nextTab: EditorTab) => {
+    if (nextTab === activeTab && !activeProject?.viewport.isFullscreen) return;
+    if (nextTab !== 'tools' && activeProject?.viewport.isFullscreen) {
+      updateActiveProject((p) => ({
+        ...p,
+        viewport: { ...p.viewport, isFullscreen: false }
+      }));
+    }
+    const top = navStackRef.current[navStackRef.current.length - 1];
+    if (!top || top.tab !== nextTab || top.isFullscreen !== false) {
+      navStackRef.current.push({ tab: nextTab, isFullscreen: false });
+      pushHistoryMark(`tab_${nextTab}`);
+    }
+    setActiveTab(nextTab);
   };
 
   const handleDeleteProject = (id: string) => {
@@ -338,8 +447,16 @@ export const App: React.FC = () => {
           : p.viewport
     }));
 
-  const handleUpdateViewport = (patch: Partial<ViewportState>) =>
+  const handleUpdateViewport = (patch: Partial<ViewportState>) => {
+    if (typeof patch.isFullscreen === 'boolean' && activeTab === 'tools') {
+      const top = navStackRef.current[navStackRef.current.length - 1];
+      if (!top || top.tab !== 'tools' || top.isFullscreen !== patch.isFullscreen) {
+        navStackRef.current.push({ tab: 'tools', isFullscreen: patch.isFullscreen });
+        pushHistoryMark(patch.isFullscreen ? 'tools_full' : 'tools_restore');
+      }
+    }
     updateActiveProject((p) => ({ ...p, viewport: { ...p.viewport, ...patch } }));
+  };
 
   const handleUpdateDrawing = (drawing: DrawingState) =>
     updateActiveProject((p) => ({ ...p, drawing }));
@@ -373,6 +490,7 @@ export const App: React.FC = () => {
             isEditorActive={!!activeProject}
             isGridVisible={activeProject?.grid.visible ?? true}
             onGoHome={() => {
+              navStackRef.current = [];
               setShowCompare(false);
               setShowColorPicker(false);
               setActiveProjectId(null);
@@ -381,7 +499,7 @@ export const App: React.FC = () => {
             onResetImageSettings={handleResetImageSettings}
             onRemoveImage={handleRemoveActiveImage}
             onToggleGrid={handleToggleGridVisibility}
-            onOpenSettings={() => setShowSettings(true)}
+            onOpenSettings={() => openModal(setShowSettings, 'settings')}
           />
         )}
 
@@ -391,7 +509,7 @@ export const App: React.FC = () => {
             projects={projects}
             onOpenProject={handleOpenProject}
             onImportFile={handleImportFile}
-            onOpenAllProjects={() => setShowAllProjects(true)}
+            onOpenAllProjects={() => openModal(setShowAllProjects, 'all_projects')}
           />
         ) : (
           <div
@@ -411,7 +529,7 @@ export const App: React.FC = () => {
                 project={activeProject}
                 theme={theme}
                 onUpdateCanvas={handleUpdateCanvas}
-                onOpenColorIdentifier={() => setShowColorPicker(true)}
+                onOpenColorIdentifier={() => openModal(setShowColorPicker, 'color_picker')}
               />
             )}
             {activeTab === 'adjustments' && (
@@ -428,7 +546,7 @@ export const App: React.FC = () => {
                 theme={theme}
                 onUpdateGrid={handleUpdateGrid}
                 onUpdateViewport={handleUpdateViewport}
-                onOpenColorIdentifier={() => setShowColorPicker(true)}
+                onOpenColorIdentifier={() => openModal(setShowColorPicker, 'color_picker')}
               />
             )}
             {activeTab === 'tools' && (
@@ -439,9 +557,9 @@ export const App: React.FC = () => {
                 onUpdateViewport={handleUpdateViewport}
                 onUpdateGrid={handleUpdateGrid}
                 onUpdateDrawing={handleUpdateDrawing}
-                onOpenCalibrateRealSize={() => setShowCalibrate(true)}
-                onOpenCompare={() => setShowCompare(true)}
-                onOpenFindColour={() => setShowColorPicker(true)}
+                onOpenCalibrateRealSize={() => openModal(setShowCalibrate, 'calibrate')}
+                onOpenCompare={() => openModal(setShowCompare, 'compare')}
+                onOpenFindColour={() => openModal(setShowColorPicker, 'color_picker')}
               />
             )}
             {activeTab === 'export' && (
@@ -455,7 +573,7 @@ export const App: React.FC = () => {
             {!isToolsFullscreen && (
               <BottomNavBar
                 activeTab={activeTab}
-                onSelectTab={setActiveTab}
+                onSelectTab={handleSelectTab}
                 theme={theme}
               />
             )}
@@ -527,7 +645,7 @@ export const App: React.FC = () => {
             storageSummary={storageSummary}
             onUpdateSettings={handleUpdateSettings}
             onClearAllProjects={handleClearAllProjects}
-            onOpenCalibrateRealSize={() => setShowCalibrate(true)}
+            onOpenCalibrateRealSize={() => openModal(setShowCalibrate, 'calibrate')}
             onClose={() => setShowSettings(false)}
           />
         )}
@@ -538,8 +656,8 @@ export const App: React.FC = () => {
             theme={theme}
             onUpdateGrid={handleUpdateGrid}
             onClose={() => setShowCompare(false)}
-            onFindColour={() => setShowColorPicker(true)}
-            onSelectTab={setActiveTab}
+            onFindColour={() => openModal(setShowColorPicker, 'color_picker')}
+            onSelectTab={handleSelectTab}
           />
         )}
 

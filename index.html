@@ -21,18 +21,22 @@
 <body>
   <div id="root">
     <!-- Instant pre-React splash so there is zero blank flash on mobile launch -->
-    <div style="position:fixed;inset:0;background:radial-gradient(circle at 50% 42%,#11223b 0%,#080F1C 62%,#050a14 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-      <img src="/logo.png" alt="GridKraft Logo" style="width:152px;max-width:46vw;height:auto;display:block;object-fit:contain;" />
+    <div
+      style="position:fixed;inset:0;background:radial-gradient(circle at 50% 42%,#11223b 0%,#080F1C 62%,#050a14 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+      <img src="/logo.png" alt="GridKraft Logo"
+        style="width:152px;max-width:46vw;height:auto;display:block;object-fit:contain;" />
       <div style="text-align:center;">
-        <div style="font-size:32px;font-weight:700;letter-spacing:-0.025em;color:#FFFFFF;line-height:1.1;">GridKraft</div>
-        <div style="font-size:13px;font-weight:500;color:#AAB5C5;margin-top:6px;">Grid Drawing &amp; Kraft Sketching</div>
+        <div style="font-size:32px;font-weight:700;letter-spacing:-0.025em;color:#FFFFFF;line-height:1.1;">GridKraft
+        </div>
+        <div style="font-size:13px;font-weight:500;color:#AAB5C5;margin-top:6px;">Grid Drawing &amp; Kraft Sketching
+        </div>
       </div>
     </div>
   </div>
   <script type="module" src="/src/main.tsx"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'localhost') {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { });
     }
   </script>
 </body>

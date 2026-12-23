@@ -19,7 +19,7 @@ import {
 } from '../types/project';
 import { AppTheme } from '../data/themes';
 import { clampBorderMm } from '../utils/units';
-import { zoomViewportAtPoint } from '../utils/cropMath';
+import { normalizeAngleDeltaDeg, zoomViewportAtPoint } from '../utils/cropMath';
 import { EditorCanvasView } from './EditorCanvasView';
 import { ToolsActionBar } from './ToolsActionBar';
 import { StickyEdgeLabels } from './StickyEdgeLabels';
@@ -77,10 +77,21 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
     dist: number;
     midX: number;
     midY: number;
+    lastAngleDeg: number;
     start: { scale: number; offsetX: number; offsetY: number };
   } | null>(null);
-  const vpRef = useRef({ scale: viewport.scale, offsetX: viewport.offsetX, offsetY: viewport.offsetY });
-  vpRef.current = { scale: viewport.scale, offsetX: viewport.offsetX, offsetY: viewport.offsetY };
+  const vpRef = useRef({
+    scale: viewport.scale,
+    offsetX: viewport.offsetX,
+    offsetY: viewport.offsetY,
+    viewQuarterTurns: viewport.viewQuarterTurns
+  });
+  vpRef.current = {
+    scale: viewport.scale,
+    offsetX: viewport.offsetX,
+    offsetY: viewport.offsetY,
+    viewQuarterTurns: viewport.viewQuarterTurns
+  };
 
   React.useEffect(() => {
     const el = stageRef.current;
@@ -236,10 +247,13 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
     if (pointersRef.current.size === 2) {
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const lastAngleDeg =
+        (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
       pinchStartRef.current = {
         dist,
         midX: (pts[0].x + pts[1].x) / 2,
         midY: (pts[0].y + pts[1].y) / 2,
+        lastAngleDeg,
         start: { scale: activeScale, offsetX: vpRef.current.offsetX, offsetY: vpRef.current.offsetY }
       };
       dragRef.current = null;
@@ -286,12 +300,21 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
         relX,
         relY
       );
-      onUpdateViewport({
+      const patch: Partial<ViewportState> = {
         isRealSize: false,
         scale: zoomed.scale,
         offsetX: zoomed.offsetX + (midX - p.midX),
         offsetY: zoomed.offsetY + (midY - p.midY)
-      });
+      };
+      const currAngleDeg =
+        (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
+      const angleDelta = normalizeAngleDeltaDeg(currAngleDeg - p.lastAngleDeg);
+      if (Math.abs(angleDelta) >= 36) {
+        const step = angleDelta > 0 ? 1 : 3;
+        patch.viewQuarterTurns = (vpRef.current.viewQuarterTurns + step) % 4;
+        p.lastAngleDeg = currAngleDeg;
+      }
+      onUpdateViewport(patch);
     } else if (dragRef.current) {
       const nextOx = dragRef.current.ox + (e.clientX - dragRef.current.startX);
       const nextOy = dragRef.current.oy + (e.clientY - dragRef.current.startY);

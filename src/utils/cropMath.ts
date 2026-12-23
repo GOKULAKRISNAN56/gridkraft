@@ -291,3 +291,31 @@ export function resizeCropRectLocked(
   const nextLeft = Math.max(minBound, Math.min(maxBound - w, cx - w / 2));
   return { left: nextLeft, top: bottom - h, right: nextLeft + w, bottom };
 }
+
+/** Normalizes any angle delta in degrees to the shortest signed turn in [-180, 180]. */
+export function normalizeAngleDeltaDeg(deltaDeg: number): number {
+  let d = ((deltaDeg + 180) % 360 + 360) % 360 - 180;
+  if (d === -180 && deltaDeg > 0) d = 180;
+  return d;
+}
+
+/**
+ * Splits a continuous angle (e.g., from a 2-finger twist gesture) into
+ * quarterTurns (0..3) and fine rotationDeg (-45..45), with magnetic snap
+ * to exact 90-degree multiples within snapToleranceDeg.
+ */
+export function decomposeTotalRotationDeg(
+  totalDeg: number,
+  snapToleranceDeg = 3
+): { quarterTurns: number; rotationDeg: number } {
+  const mod = ((totalDeg % 360) + 360) % 360;
+  const nearestQuarter = Math.round(mod / 90);
+  const nearestRight = nearestQuarter * 90;
+  let fine = mod - nearestRight;
+  if (Math.abs(fine) <= snapToleranceDeg) {
+    fine = 0;
+  }
+  const quarterTurns = ((nearestQuarter % 4) + 4) % 4;
+  const rotationDeg = Math.max(-45, Math.min(45, Math.round(fine)));
+  return { quarterTurns, rotationDeg };
+}

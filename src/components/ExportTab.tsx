@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Download, Printer, RefreshCw, Share2 } from 'lucide-react';
 import { Project, ViewportState } from '../types/project';
 import { AppTheme } from '../data/themes';
-import { zoomViewportAtPoint } from '../utils/cropMath';
+import { normalizeAngleDeltaDeg, zoomViewportAtPoint } from '../utils/cropMath';
 import { renderProjectToDataUrl } from '../utils/exportImage';
 import { buildSingleImagePdfBlob } from '../utils/exportPdf';
 import { EditorCanvasView } from './EditorCanvasView';
@@ -30,14 +30,25 @@ export const ExportTab: React.FC<ExportTabProps> = ({
   const [busy, setBusy] = useState(false);
 
   const view = { scale: viewport.scale, x: viewport.offsetX, y: viewport.offsetY };
-  const vpRef = useRef({ scale: viewport.scale, offsetX: viewport.offsetX, offsetY: viewport.offsetY });
-  vpRef.current = { scale: viewport.scale, offsetX: viewport.offsetX, offsetY: viewport.offsetY };
+  const vpRef = useRef({
+    scale: viewport.scale,
+    offsetX: viewport.offsetX,
+    offsetY: viewport.offsetY,
+    viewQuarterTurns: viewport.viewQuarterTurns
+  });
+  vpRef.current = {
+    scale: viewport.scale,
+    offsetX: viewport.offsetX,
+    offsetY: viewport.offsetY,
+    viewQuarterTurns: viewport.viewQuarterTurns
+  };
   const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStartRef = useRef<{
     dist: number;
     midX: number;
     midY: number;
+    lastAngleDeg: number;
     start: { scale: number; offsetX: number; offsetY: number };
   } | null>(null);
 
@@ -97,10 +108,13 @@ export const ExportTab: React.FC<ExportTabProps> = ({
     if (pointersRef.current.size === 2) {
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const lastAngleDeg =
+        (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
       pinchStartRef.current = {
         dist,
         midX: (pts[0].x + pts[1].x) / 2,
         midY: (pts[0].y + pts[1].y) / 2,
+        lastAngleDeg,
         start: { ...vpRef.current }
       };
       dragRef.current = null;
@@ -127,12 +141,21 @@ export const ExportTab: React.FC<ExportTabProps> = ({
         relX,
         relY
       );
-      onUpdateViewport({
+      const patch: Partial<ViewportState> = {
         isRealSize: false,
         scale: zoomed.scale,
         offsetX: zoomed.offsetX + (midX - p.midX),
         offsetY: zoomed.offsetY + (midY - p.midY)
-      });
+      };
+      const currAngleDeg =
+        (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
+      const angleDelta = normalizeAngleDeltaDeg(currAngleDeg - p.lastAngleDeg);
+      if (Math.abs(angleDelta) >= 36) {
+        const step = angleDelta > 0 ? 1 : 3;
+        patch.viewQuarterTurns = (vpRef.current.viewQuarterTurns + step) % 4;
+        p.lastAngleDeg = currAngleDeg;
+      }
+      onUpdateViewport(patch);
     } else if (dragRef.current) {
       const d = dragRef.current;
       onUpdateViewport({ offsetX: d.ox + (e.clientX - d.sx), offsetY: d.oy + (e.clientY - d.sy) });
@@ -326,7 +349,9 @@ export const ExportTab: React.FC<ExportTabProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        onDoubleClick={() => onUpdateViewport({ scale: 1, offsetX: 0, offsetY: 0, isRealSize: false })}
+        onDoubleClick={() =>
+          onUpdateViewport({ scale: 1, offsetX: 0, offsetY: 0, viewQuarterTurns: 0, isRealSize: false })
+        }
         onClick={() => setFormatMenuOpen(false)}
         style={{
           background: '#000000',
@@ -341,7 +366,8 @@ export const ExportTab: React.FC<ExportTabProps> = ({
             position: 'absolute',
             left: '50%',
             top: '50%',
-            transform: `translate(calc(-50% + ${view.x}px), calc(-50% + ${view.y}px))`,
+            transform: `translate(calc(-50% + ${view.x}px), calc(-50% + ${view.y}px)) rotate(${viewport.viewQuarterTurns * 90}deg)`,
+            transformOrigin: 'center center',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -367,6 +393,7 @@ export const ExportTab: React.FC<ExportTabProps> = ({
           offsetX={view.x}
           offsetY={view.y}
           verticalAlign="center"
+          quarterTurns={viewport.viewQuarterTurns}
         />
 
         {statusMsg && (

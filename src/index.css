@@ -381,6 +381,7 @@ input[type='range'].compare-slider::-moz-range-thumb {
 }
 
 @media (pointer: coarse) {
+
   input[type='range'].adj-center-slider::-webkit-slider-thumb,
   input[type='range'].grid-slider::-webkit-slider-thumb,
   input[type='range'].compare-slider::-webkit-slider-thumb {
@@ -469,10 +470,13 @@ input[type='number'] {
 
 /* Branded GridKraft Graphic Launch / Splash Screen */
 @keyframes splashGlowPulse {
-  0%, 100% {
+
+  0%,
+  100% {
     opacity: 0.7;
     transform: translate(-50%, -50%) scale(0.94);
   }
+
   50% {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1.08);
@@ -483,6 +487,7 @@ input[type='number'] {
   from {
     stroke-dashoffset: 560;
   }
+
   to {
     stroke-dashoffset: 0;
   }
@@ -492,6 +497,7 @@ input[type='number'] {
   from {
     stroke-dashoffset: 250;
   }
+
   to {
     stroke-dashoffset: 0;
   }
@@ -501,6 +507,7 @@ input[type='number'] {
   from {
     stroke-dashoffset: 90;
   }
+
   to {
     stroke-dashoffset: 0;
   }
@@ -510,6 +517,7 @@ input[type='number'] {
   from {
     stroke-dashoffset: 135;
   }
+
   to {
     stroke-dashoffset: 0;
   }
@@ -520,10 +528,12 @@ input[type='number'] {
     opacity: 0;
     transform: scale(0);
   }
+
   65% {
     opacity: 1;
     transform: scale(1.25);
   }
+
   100% {
     opacity: 0.88;
     transform: scale(1);
@@ -531,10 +541,13 @@ input[type='number'] {
 }
 
 @keyframes splashSketchFadeOut {
-  0%, 66% {
+
+  0%,
+  66% {
     opacity: 1;
     transform: scale(1);
   }
+
   100% {
     opacity: 0;
     transform: scale(1.06);
@@ -542,16 +555,20 @@ input[type='number'] {
 }
 
 @keyframes splashLogoBloom {
-  0%, 62% {
+
+  0%,
+  62% {
     opacity: 0;
     transform: scale(0.86);
     filter: blur(5px) drop-shadow(0 0 0 rgba(0, 229, 255, 0));
   }
+
   84% {
     opacity: 1;
     transform: scale(1.04);
     filter: blur(0px) drop-shadow(0 12px 30px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(0, 229, 255, 0.35));
   }
+
   100% {
     opacity: 1;
     transform: scale(1);
@@ -564,6 +581,7 @@ input[type='number'] {
     opacity: 0;
     transform: translateY(10px);
   }
+
   100% {
     opacity: 1;
     transform: translateY(0);
@@ -574,6 +592,7 @@ input[type='number'] {
   0% {
     transform: translateX(-100%);
   }
+
   100% {
     transform: translateX(0%);
   }
@@ -607,13 +626,11 @@ input[type='number'] {
   width: 300px;
   height: 300px;
   border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(0, 229, 255, 0.2) 0%,
-    rgba(37, 131, 245, 0.16) 36%,
-    rgba(217, 70, 239, 0.08) 60%,
-    transparent 76%
-  );
+  background: radial-gradient(circle,
+      rgba(0, 229, 255, 0.2) 0%,
+      rgba(37, 131, 245, 0.16) 36%,
+      rgba(217, 70, 239, 0.08) 60%,
+      transparent 76%);
   transform: translate(-50%, -50%);
   pointer-events: none;
   animation: splashGlowPulse 2.6s ease-in-out infinite;
@@ -686,12 +703,29 @@ input[type='number'] {
   opacity: 0;
 }
 
-.splash-dot-1 { animation: splashPopDot 0.3s 0.22s ease-out forwards; }
-.splash-dot-2 { animation: splashPopDot 0.3s 0.42s ease-out forwards; }
-.splash-dot-3 { animation: splashPopDot 0.3s 0.62s ease-out forwards; }
-.splash-dot-4 { animation: splashPopDot 0.3s 0.78s ease-out forwards; }
-.splash-dot-5 { animation: splashPopDot 0.3s 0.52s ease-out forwards; }
-.splash-dot-6 { animation: splashPopDot 0.3s 0.88s ease-out forwards; }
+.splash-dot-1 {
+  animation: splashPopDot 0.3s 0.22s ease-out forwards;
+}
+
+.splash-dot-2 {
+  animation: splashPopDot 0.3s 0.42s ease-out forwards;
+}
+
+.splash-dot-3 {
+  animation: splashPopDot 0.3s 0.62s ease-out forwards;
+}
+
+.splash-dot-4 {
+  animation: splashPopDot 0.3s 0.78s ease-out forwards;
+}
+
+.splash-dot-5 {
+  animation: splashPopDot 0.3s 0.52s ease-out forwards;
+}
+
+.splash-dot-6 {
+  animation: splashPopDot 0.3s 0.88s ease-out forwards;
+}
 
 .splash-logo-reveal {
   position: relative;
@@ -756,6 +790,7 @@ input[type='number'] {
   .splash-svg {
     display: none;
   }
+
   .splash-glow,
   .splash-logo-reveal,
   .splash-brand-text,
@@ -765,6 +800,7 @@ input[type='number'] {
     transform: none;
     opacity: 1;
   }
+
   .splash-glow {
     transform: translate(-50%, -50%);
   }
