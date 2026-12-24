@@ -57,6 +57,30 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
   const sheetContainerRef = useRef<HTMLDivElement>(null);
   const [stageBox, setStageBox] = useState({ w: 388, h: 544 });
   const [showOpacitySlider, setShowOpacitySlider] = useState(false);
+  const [showRealSizeToast, setShowRealSizeToast] = useState(false);
+  const realSizeTimerRef = useRef<number | null>(null);
+
+  const flashRealSizeToast = () => {
+    if (realSizeTimerRef.current !== null) window.clearTimeout(realSizeTimerRef.current);
+    setShowRealSizeToast(true);
+    realSizeTimerRef.current = window.setTimeout(() => {
+      setShowRealSizeToast(false);
+      realSizeTimerRef.current = null;
+    }, 3000);
+  };
+
+  React.useEffect(() => {
+    if (!viewport.isRealSize) {
+      if (realSizeTimerRef.current !== null) {
+        window.clearTimeout(realSizeTimerRef.current);
+        realSizeTimerRef.current = null;
+      }
+      setShowRealSizeToast(false);
+    }
+    return () => {
+      if (realSizeTimerRef.current !== null) window.clearTimeout(realSizeTimerRef.current);
+    };
+  }, [viewport.isRealSize]);
 
   // Touch drawing / marking mode state
   const [drawMode, setDrawMode] = useState(false);
@@ -202,15 +226,19 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
 
   const handleToggleRealSize = () => {
     if (!viewport.isRealSize) {
-      const sw = fitW * realSizeScale;
-      const sh = fitH * realSizeScale;
       onUpdateViewport({
         isRealSize: true,
         viewQuarterTurns: 0,
-        offsetX: Math.max(0, (sw - stageBox.w) / 2),
-        offsetY: Math.max(0, (sh - stageBox.h) / 2)
+        offsetX: 0,
+        offsetY: 0
       });
+      flashRealSizeToast();
     } else {
+      if (realSizeTimerRef.current !== null) {
+        window.clearTimeout(realSizeTimerRef.current);
+        realSizeTimerRef.current = null;
+      }
+      setShowRealSizeToast(false);
       onUpdateViewport({
         isRealSize: false,
         scale: 1,
@@ -245,6 +273,13 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pointersRef.current.size === 2) {
+      if (viewport.isRealSize) {
+        // Real Size locks zoom strictly at 1:1 — show 3s notice instead of zooming
+        pinchStartRef.current = null;
+        dragRef.current = null;
+        flashRealSizeToast();
+        return;
+      }
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const lastAngleDeg =
@@ -286,6 +321,7 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pointersRef.current.size === 2 && pinchStartRef.current && stageRef.current) {
+      if (viewport.isRealSize) return;
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const midX = (pts[0].x + pts[1].x) / 2;
@@ -341,6 +377,10 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
 
   const handleWheel = (e: React.WheelEvent) => {
     if (viewport.isLocked || drawMode || !stageRef.current) return;
+    if (viewport.isRealSize) {
+      flashRealSizeToast();
+      return;
+    }
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
     const rect = stageRef.current.getBoundingClientRect();
     const relX = e.clientX - (rect.left + rect.width / 2);
@@ -365,6 +405,10 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
         onDoubleClick={() => {
+          if (viewport.isRealSize) {
+            flashRealSizeToast();
+            return;
+          }
           if (!viewport.isLocked && !drawMode) {
             onUpdateViewport({ scale: 1, offsetX: 0, offsetY: 0, isRealSize: false });
           }
@@ -585,6 +629,42 @@ export const ToolsTab: React.FC<ToolsTabProps> = ({
           >
             Calibrate Real Size
           </button>
+        )}
+
+        {/* Bottom-center "Real Size is active" indicator pill (auto-hides after 3s) */}
+        {viewport.isRealSize && showRealSizeToast && !showOpacitySlider && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              position: 'absolute',
+              bottom: 14,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '7px 16px',
+              borderRadius: 999,
+              background: 'rgba(17, 24, 39, 0.92)',
+              border: '1px solid rgba(255,255,255,0.12)',
+              color: '#FFFFFF',
+              fontSize: 12.5,
+              fontWeight: 500,
+              whiteSpace: 'nowrap',
+              boxShadow: '0 6px 20px rgba(0,0,0,0.48)',
+              pointerEvents: 'none',
+              zIndex: 25
+            }}
+          >
+            <img
+              src="/logo.png"
+              alt=""
+              aria-hidden="true"
+              style={{ width: 16, height: 16, objectFit: 'contain', display: 'block' }}
+            />
+            <span>Real Size is active</span>
+          </div>
         )}
       </div>
 
