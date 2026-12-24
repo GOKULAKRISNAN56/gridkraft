@@ -348,7 +348,7 @@ export const GridTab: React.FC<GridTabProps> = ({
           <button
             type="button"
             className={`dark-pill-btn${isBoxMode ? ' active' : ''}`}
-            style={{ flex: 1.15 }}
+            style={{ flex: 1.08 }}
             onClick={() => {
               setSquareLock(false);
               onUpdateGrid({
@@ -359,6 +359,16 @@ export const GridTab: React.FC<GridTabProps> = ({
             }}
           >
             Rows × Cols
+          </button>
+          <button
+            type="button"
+            className={`dark-pill-btn${(grid.showFrameBorder ?? true) ? ' active' : ''}`}
+            aria-pressed={grid.showFrameBorder ?? true}
+            title="Toggle outer Grid / Frame border"
+            style={{ flex: 0.72, padding: '0 6px' }}
+            onClick={() => onUpdateGrid({ showFrameBorder: !(grid.showFrameBorder ?? true) })}
+          >
+            Frame
           </button>
           <button
             type="button"

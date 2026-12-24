@@ -94,7 +94,9 @@ export const EditorCanvasView: React.FC<EditorCanvasViewProps> = ({
         background: showBorderFrame
           ? borderBgRgba(canvas.borderColorHex, canvas.borderOpacity)
           : 'transparent',
-        boxShadow: showBorderFrame ? '0 3px 14px rgba(0,0,0,0.18)' : 'none',
+        boxShadow: showBorderFrame
+          ? '0 0 0 1px #FFFFFF, 0 3px 14px rgba(0,0,0,0.28)'
+          : 'none',
         padding: `${borderPxY}px ${borderPxX}px`,
         flexShrink: 0,
         userSelect: 'none'

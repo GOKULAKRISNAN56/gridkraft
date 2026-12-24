@@ -212,6 +212,18 @@ export async function renderProjectToDataUrl(
         ctx.lineTo(bx + innerW, y);
         ctx.stroke();
       }
+      // Outer Grid / Frame Border (crisp white, matches GridOverlaySvg)
+      if (grid.showFrameBorder ?? true) {
+        const borderW = lineW * 1.4;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = borderW;
+        ctx.strokeRect(
+          bx + borderW / 2,
+          by + borderW / 2,
+          Math.max(1, innerW - borderW),
+          Math.max(1, innerH - borderW)
+        );
+      }
       ctx.restore();
     }
 

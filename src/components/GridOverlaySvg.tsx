@@ -189,6 +189,21 @@ export const GridOverlaySvg: React.FC<GridOverlaySvgProps> = ({
               />
             );
           })}
+
+          {/* Outer Grid / Frame Border (crisp white) */}
+          {(grid.showFrameBorder ?? true) && (
+            <rect
+              x={0}
+              y={0}
+              width={geometry.innerWidthMm}
+              height={geometry.innerHeightMm}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth={strokePx * 1.4}
+              strokeDasharray={dashArray}
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
         </g>
       )}
 

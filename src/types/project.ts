@@ -88,6 +88,7 @@ export interface GridState {
   boxHeight: number;
   unit: GridUnit;
   showDiagonals: boolean;
+  showFrameBorder?: boolean;
   labelMode: LabelMode;
   labelSize: LabelSize;
   labelFormat: LabelFormat;
@@ -128,6 +129,7 @@ export interface DefaultGridConfig {
   lineWidthPx: number;
   opacity: number;
   showDiagonals: boolean;
+  showFrameBorder?: boolean;
   labelMode: LabelMode;
   labelFormat: LabelFormat;
   colorHex: string;
@@ -178,6 +180,7 @@ export const DEFAULT_GRID: GridState = {
   boxHeight: 5,
   unit: 'cm',
   showDiagonals: false,
+  showFrameBorder: true,
   labelMode: 'off',
   labelSize: 'medium',
   labelFormat: 'A-1'
@@ -207,6 +210,7 @@ export const DEFAULT_GRID_CONFIG: DefaultGridConfig = {
   lineWidthPx: 1,
   opacity: 0.72,
   showDiagonals: false,
+  showFrameBorder: true,
   labelMode: 'off',
   labelFormat: 'A-1',
   colorHex: '#2583F5'
